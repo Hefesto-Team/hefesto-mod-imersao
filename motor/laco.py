@@ -315,7 +315,7 @@ class Motor:
         return leitura.valor
 
     def _de_nivel_por_controle(self, nomes: AbstractSet[str]) -> bool:
-        """Se a regra lê nível por controle e nenhum evento: o ``quem_levou`` dela é de quem
+        """Se a regra lê nível por controle e nenhum evento: o ``quem_levou`` da regra é de quem
         cumpre a condição, não de quem disparou."""
         lidos = [self.sentidos[n] for n in nomes if n in self.sentidos]
         return (any(s["de"] in TOPICOS_POR_CONTROLE + universais.POR_CONTROLE for s in lidos)

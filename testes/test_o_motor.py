@@ -559,3 +559,38 @@ def test_o_formato_aceita_quem_levou_sobre_o_nivel_por_controle_e_recusa_o_da_ce
     }
     with pytest.raises(Exception, match="quem_levou"):
         ler_receita(json.dumps({"formato": 1, "motor": ">=1,<2", **da_cena}))
+
+
+@pytest.mark.parametrize("ordem", [0, 1, 2])
+def test_a_regra_de_nivel_com_quem_levou_vale_de_p1_a_p4_com_o_controle_que_sai_e_volta(
+        ordem: int) -> None:
+    """Quatro controles em qualquer ordem na lista: P1 e P3 seguram o R2, P2 e P4 mandam r2 = 0. O
+    efeito que vale enquanto a regra vale fica só em P1 e P3; P3 sai segurando e o dele acaba, P1
+    segue; P3 volta segurando e recebe o dele de novo
+    (D-2811-QUEM-LEVOU-VALE-SOBRE-O-NIVEL-POR-CONTROLE)."""
+    motor, saida, escritas = _motor({
+        **_R2_QUEM_LEVOU,
+        "efeitos": {"tranco": {"canal": "motor", "forca": 1.0, "lado": "esquerdo"}},
+    }, QUATRO_CONTROLES)
+    mesa = list(QUATRO_CONTROLES)
+    random.Random(ordem).shuffle(mesa)
+    motor.controles(mesa)
+
+    def eventos(de: int, ate: int) -> list[tuple[float, Evento]]:
+        return [(k * 100.0, _r2(u, v)) for k in range(de, ate)
+                for u, v in ((UM, 255), (DOIS, 0), (TRES, 255), (QUATRO, 0))]
+
+    def vivas() -> set[str]:
+        return {u for a in motor.ativas if a.fim_ms is None for u in a.alvos}
+
+    _correr(motor, saida, escritas, 900, eventos(0, 10))
+    assert vivas() == {UM, TRES}
+    assert sorted(set(_fortes(escritas))) == sorted([UM, TRES])
+    motor.controles([c for c in mesa if c["uniq"] != TRES])
+    _correr(motor, saida, escritas, 1900, [e for e in eventos(10, 20) if e[1][2] != TRES],
+            de_ms=900 + TIQUE)
+    assert vivas() == {UM}, "o controle que sai leva o efeito dele, e o outro segue"
+    motor.controles(mesa)
+    _correr(motor, saida, escritas, 2900, eventos(20, 30), de_ms=1900 + TIQUE)
+    assert vivas() == {UM, TRES}, "o controle que volta segurando recebe o dele de novo"
+    assert DOIS not in _fortes(escritas) and QUATRO not in _fortes(escritas)

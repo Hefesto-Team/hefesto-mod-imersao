@@ -40,6 +40,10 @@
   de um não apaga o do outro (a regra vale pelo maior), o evento com limiar dispara uma borda só, a de
   quem cruzou, e dois golpes no mesmo tique, um de cada controle, chegam aos dois. O controle que sai
   leva a leitura dele.
+- A regra «para quem levou» sobre um nível de cada controle (o R2, por exemplo) vai a quem cumpre a
+  condição: com dois a quatro controles, o efeito sai só em quem segura o R2, e o controle que solta,
+  ou sai, perde o dele sem tirar o dos outros. Sobre um nível sem controle (o som do jogo, a cena), o
+  «para quem levou» segue recusado com a linha.
 
 ## 0.5.6 (16/11/2026)
 
