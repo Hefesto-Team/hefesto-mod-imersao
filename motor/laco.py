@@ -34,7 +34,7 @@ from motor.estados import Acumulador, Estado, continua_com_histerese
 from motor.saida import Saida
 from receita import expressao
 from receita import impressao as impressoes
-from receita.formato import COR, DURA_DO_RECORTE_MS, Receita
+from receita.formato import COR, DURA_DO_RECORTE_MS, TOPICOS_POR_CONTROLE, Receita
 
 HZ = 60
 QUASE_ZERO = 1e-3
@@ -167,6 +167,11 @@ class Motor:
             ident: Acumulador(float(d["acumula"]["passo"]), float(d["acumula"]["meia_vida_ms"]))
             for ident, d in receita.secao("derivados").items() if "acumula" in d}
         self.regras = [_Regra() for _ in receita.regras]
+        self.regras_dos_controles: dict[tuple[int, str], _Regra] = {}
+        self.regras_de_nivel = frozenset(
+            i for i, r in enumerate(receita.regras)
+            if r.get("para", "todos") == "quem_levou" and self._de_nivel_por_controle(
+                expressao.nomes(receita.expressoes[("regras", i, "quando")])))
         self.ativas: list[Ativacao] = []
         self.universais = universais.criar(s["de"] for s in self.sentidos.values())
 
@@ -309,6 +314,28 @@ class Motor:
             return 1.0 if leitura.disparou else 0.0
         return leitura.valor
 
+    def _de_nivel_por_controle(self, nomes: AbstractSet[str]) -> bool:
+        """Se a regra lê nível por controle e nenhum evento: o ``quem_levou`` dela é de quem
+        cumpre a condição, não de quem disparou."""
+        lidos = [self.sentidos[n] for n in nomes if n in self.sentidos]
+        return (any(s["de"] in TOPICOS_POR_CONTROLE + universais.POR_CONTROLE for s in lidos)
+                and all(s["especie"] != "evento" for s in lidos))
+
+    def _ler_nome_de(self, uniq: str) -> Callable[[str, str | None], float]:
+        """O ``_ler_nome`` com a leitura do controle ``uniq`` nos sentidos por controle."""
+        def ler(ident: str, campo: str | None) -> float:
+            leitura = self.leituras.get(ident)
+            if leitura is None or self.sentidos[ident]["de"] not in (
+                    TOPICOS_POR_CONTROLE + universais.POR_CONTROLE):
+                return self._ler_nome(ident, campo)
+            sub = leitura.por_controle.get(uniq)
+            if sub is None:
+                return 0.0
+            if campo in ("lado", "forca", "jogador"):
+                return float(getattr(sub, campo))
+            return sub.valor
+        return ler
+
     def _ler_entrada(self, ident: str) -> float:
         entrada = self.receita.secao("entradas").get(ident, {})
         padrao = entrada.get("padrao", 0.0)  # (noqa-acento)
@@ -397,9 +424,10 @@ class Motor:
             return t_ms + luzes.PRAZO_MAXIMO_MS
         return t_ms + DURACAO_MINIMA_MS if de_borda else None
 
-    def _ativar(self, indice: int, nomes: Any, t_ms: float, de_borda: bool) -> None:
+    def _ativar(self, indice: int, nomes: Any, t_ms: float, de_borda: bool,
+                de: str | None = None) -> None:
         regra = self.receita.regras[indice]
-        alvos = self._alvos(regra, indice)
+        alvos = self._alvos(regra, indice) if de is None else (de,)
         no = self.receita.expressoes[("regras", indice, "quando")]
         marcas = [self.leituras[n].t for n in sorted(expressao.nomes(no))
                   if n in self.leituras and self.leituras[n].disparou]
@@ -449,22 +477,43 @@ class Motor:
 
     def _rodar_as_regras(self, t_ms: float) -> None:
         for indice, regra in enumerate(self.receita.regras):
-            viva = self.regras[indice]
+            if indice in self.regras_de_nivel and not ajustes.para_todos(self.opcoes):
+                self._rodar_a_regra_de_cada_controle(indice, regra, t_ms)
+                continue
             vale = self._avaliar(("regras", indice, "quando")) != 0.0
-            if vale and not viva.valia:
-                espera = self._numero(regra.get("espera_ms", 0), ("regras", indice, "espera_ms"),
-                                      0.0, 600_000.0, 0.0)
-                viva.aceita = viva.disparou_em is None or t_ms - viva.disparou_em >= espera
-                if viva.aceita:
-                    viva.disparou_em = t_ms
-                    self._ativar(indice, regra["entao"], t_ms, de_borda=False)
-            elif not vale and viva.valia and viva.aceita:
-                for ativa in self.ativas:
-                    if ativa.regra == indice and ativa.fim_ms is None:
-                        ativa.fim_ms = max(t_ms, ativa.inicio_ms + DURACAO_MINIMA_MS)
-                if "senao" in regra:
-                    self._ativar(indice, regra["senao"], t_ms, de_borda=True)
-            viva.valia = vale
+            self._passo_da_regra(indice, regra, self.regras[indice], vale, t_ms, None)
+
+    def _rodar_a_regra_de_cada_controle(self, indice: int, regra: dict[str, Any],
+                                        t_ms: float) -> None:
+        """A regra de nível com ``quem_levou``: o ``quando`` se avalia com a leitura de cada
+        controle, e a borda, a espera e o efeito são de quem cumpre a condição."""
+        no = self.receita.expressoes[("regras", indice, "quando")]
+        vivos = {u for (i, u) in self.regras_dos_controles if i == indice} | set(self.jogadores)
+        for uniq in sorted(vivos):
+            viva = self.regras_dos_controles.setdefault((indice, uniq), _Regra())
+            vale = uniq in self.jogadores and expressao.avaliar(
+                no, self._ler_nome_de(uniq), self._ler_entrada) != 0.0
+            self._passo_da_regra(indice, regra, viva, vale, t_ms, uniq)
+            if uniq not in self.jogadores:
+                del self.regras_dos_controles[(indice, uniq)]
+
+    def _passo_da_regra(self, indice: int, regra: dict[str, Any], viva: _Regra, vale: bool,
+                        t_ms: float, de: str | None) -> None:
+        if vale and not viva.valia:
+            espera = self._numero(regra.get("espera_ms", 0), ("regras", indice, "espera_ms"),
+                                  0.0, 600_000.0, 0.0)
+            viva.aceita = viva.disparou_em is None or t_ms - viva.disparou_em >= espera
+            if viva.aceita:
+                viva.disparou_em = t_ms
+                self._ativar(indice, regra["entao"], t_ms, de_borda=False, de=de)
+        elif not vale and viva.valia and viva.aceita:
+            for ativa in self.ativas:
+                if (ativa.regra == indice and ativa.fim_ms is None
+                        and (de is None or ativa.alvos == (de,))):
+                    ativa.fim_ms = max(t_ms, ativa.inicio_ms + DURACAO_MINIMA_MS)
+            if "senao" in regra:
+                self._ativar(indice, regra["senao"], t_ms, de_borda=True, de=de)
+        viva.valia = vale
 
     def _numero(self, valor: Any, caminho: tuple[str | int, ...], minimo: float,
                 maximo: float, padrao: float) -> float:

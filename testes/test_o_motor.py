@@ -499,3 +499,63 @@ def test_dois_golpes_no_mesmo_tique_um_de_cada_controle_chegam_aos_dois() -> Non
         (0, ("jogo.vibracao", "jogo.vibracao", UM, vibracao_do_jogo(UM, 250))),
         (0, ("jogo.vibracao", "jogo.vibracao", DOIS, vibracao_do_jogo(DOIS, 250, jogador=2)))])
     assert sorted(_fortes(escritas)) == [UM, DOIS]
+
+
+_R2_QUEM_LEVOU = {
+    "permissoes": ["ler:entradas"],  # (noqa-acento)
+    "sentidos": {"r2": {"de": "entradas", "especie": "nivel", "campo": "r2", "escala": [0, 255]}},
+    "efeitos": _TRANCO,
+    "regras": [{"quando": "r2 > 0.5", "entao": "tranco", "para": "quem_levou"}],
+}
+
+
+def _r2(uniq: str, valor: int) -> Evento:
+    return ("entradas", "controle.entradas", uniq, {"r2": valor})
+
+
+def test_a_regra_de_nivel_com_quem_levou_vai_so_a_quem_cumpre_a_condicao() -> None:
+    """Dois controles: um segura o R2 e o outro manda r2 = 0. A regra «r2 > 0.5» com ``para:
+    quem_levou`` leva o efeito só ao primeiro, uma vez; o segundo, apertando depois, recebe o dele
+    (D-2811-QUEM-LEVOU-VALE-SOBRE-O-NIVEL-POR-CONTROLE)."""
+    motor, saida, escritas = _motor(_R2_QUEM_LEVOU, _DOIS)
+    eventos: list[tuple[float, Evento]] = [
+        (k * TIQUE, _r2(DOIS, 0)) for k in range(120)]
+    eventos += [(k * 100.0, _r2(UM, 255)) for k in range(20)]
+    _correr(motor, saida, escritas, 1900, eventos)
+    assert _fortes(escritas) == [UM], "o efeito sai uma vez, só em quem segura o R2"
+    _correr(motor, saida, escritas, 3900,
+            [(k * 100.0, _r2(DOIS, 255)) for k in range(20, 40)]
+            + [(k * 100.0, _r2(UM, 255)) for k in range(20, 40)], de_ms=1900 + TIQUE)
+    assert _fortes(escritas) == [UM, DOIS], "o segundo recebe o dele ao apertar, e o primeiro não repete"
+
+
+def test_a_regra_de_nivel_com_quem_levou_solta_so_de_quem_deixou_de_cumprir() -> None:
+    """O efeito que vale enquanto a regra vale sai de quem soltou o R2, e o outro segue com o dele."""
+    motor, saida, escritas = _motor({
+        **_R2_QUEM_LEVOU,
+        "efeitos": {"tranco": {"canal": "motor", "forca": 1.0, "lado": "esquerdo"}},
+    }, _DOIS)
+    eventos: list[tuple[float, Evento]] = [
+        (0, _r2(UM, 255)), (0, _r2(DOIS, 255)), (1000, _r2(UM, 0)),
+        *[(k * 100.0, _r2(DOIS, 255)) for k in range(30)]]
+    _correr(motor, saida, escritas, 2500, eventos)
+    ultimas: dict[str, float] = {}
+    for _, p in escritas.de("vibracao.set"):
+        ultimas[p["uniq"]] = p["forte"]
+    assert ultimas[UM] == 0, "quem soltou o R2 volta ao silêncio"
+    assert ultimas[DOIS] > 0, "quem segue com o R2 segue com o efeito"
+
+
+def test_o_formato_aceita_quem_levou_sobre_o_nivel_por_controle_e_recusa_o_da_cena() -> None:
+    """O ``quem_levou`` vale sobre sentido de tópico por controle, evento ou nível; sobre o nível da
+    cena (sem controle) segue recusado com a frase
+    (D-2811-QUEM-LEVOU-VALE-SOBRE-O-NIVEL-POR-CONTROLE)."""
+    ler_receita(json.dumps({"formato": 1, "motor": ">=1,<2", **_R2_QUEM_LEVOU}))
+    da_cena = {
+        "permissoes": ["ler:jogo.som"],  # (noqa-acento)
+        "sentidos": {"som": {"de": "jogo.som", "especie": "nivel", "campo": "nivel"}},
+        "efeitos": _TRANCO,
+        "regras": [{"quando": "som > 0.5", "entao": "tranco", "para": "quem_levou"}],
+    }
+    with pytest.raises(Exception, match="quem_levou"):
+        ler_receita(json.dumps({"formato": 1, "motor": ">=1,<2", **da_cena}))

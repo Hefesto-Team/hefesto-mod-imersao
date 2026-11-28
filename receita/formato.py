@@ -840,12 +840,11 @@ def _semantica(dados: dict[str, Any], erros: Erros) -> Receita:
                     erros.append((onde, f"o efeito «{alvo}» não existe"))
         if "para" in regra:
             de_controle = no is not None and any(
-                sentidos.get(n, {}).get("especie") == "evento"
-                and sentidos[n]["de"] in TOPICOS_POR_CONTROLE + universais.POR_CONTROLE
-                for n in expressao.nomes(no))
+                sentidos[n]["de"] in TOPICOS_POR_CONTROLE + universais.POR_CONTROLE
+                for n in expressao.nomes(no) if n in sentidos)
             if regra["para"] == "quem_levou" and no is not None and not de_controle:
-                erros.append(((*caminho, "para"), ("«quem_levou» pede um sentido de evento que "
-                                                  "diga o controle (um tópico por controle)")))
+                erros.append(((*caminho, "para"), ("«quem_levou» pede um sentido que diga o "
+                                                  "controle (um tópico por controle)")))
 
     for i, confere in enumerate(dados.get("confere", [])):
         caminho = ("confere", i)
