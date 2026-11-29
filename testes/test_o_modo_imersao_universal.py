@@ -82,7 +82,7 @@ def test_em_sempre_o_universal_o_jogo_com_receita_ganha_a_linha_com_o_nome_dela(
     _abrir(extensao, JOGO)
     linhas = _linhas(extensao)
     assert linhas["Ajuste"] == "Universal"
-    assert linhas[LINHA] == "minecraft-dungeons-ii"
+    assert linhas[LINHA] == "Receita estudada"
     assert extensao.escolhida.origem == "universal"
     assert any(LINHA in {x["rotulo"] for x in e["linhas"]} for e in porta.estados[-1:])
     assert len(extensao.linhas()) <= servidor.TETO_DAS_LINHAS
@@ -145,4 +145,23 @@ def test_a_linha_vale_com_um_a_quatro_controles(tmp_path: Path, controles: int) 
 
     asyncio.run(corpo())
     assert len(extensao.controles) == controles
-    assert _linhas(extensao)[LINHA] == "minecraft-dungeons-ii"
+    assert _linhas(extensao)[LINHA] == "Receita estudada"
+
+
+def test_a_linha_diz_a_origem_na_lingua_da_janela_e_o_nome_so_da_receita_de_quem_joga(
+        tmp_path: Path) -> None:
+    """A estudada e a da comunidade se dizem pelo rótulo da origem (o nome do arquivo delas é do
+    repositório, não de quem joga); a de quem joga, pelo nome que ela deu ao arquivo, menos o que
+    se chama pela chave do jogo."""
+    dados = tmp_path / "dados"
+    biblioteca = Biblioteca(RAIZ / "receitas" / "estudadas", dados, servidor.carregar_o_universal)
+    assert biblioteca.do_jogo(JOGO).nome == "Receita estudada"  # type: ignore[union-attr]
+    (dados / "comunidade").mkdir(parents=True)
+    shutil.copy(ESTUDADA, dados / "comunidade" / "minecraft-dungeons-ii.json")
+    da_comunidade = Biblioteca(tmp_path / "sem-estudadas", dados, servidor.carregar_o_universal)
+    assert da_comunidade.do_jogo(JOGO).nome == "Receita da comunidade"  # type: ignore[union-attr]
+    (dados / "receitas").mkdir()
+    shutil.copy(ESTUDADA, dados / "receitas" / f"{JOGO}.json")
+    assert biblioteca.do_jogo(JOGO).nome == "Sua receita"  # type: ignore[union-attr]
+    (dados / "receitas" / f"{JOGO}.json").rename(dados / "receitas" / "arco-forte.json")
+    assert biblioteca.do_jogo(JOGO).nome == "arco-forte"  # type: ignore[union-attr]

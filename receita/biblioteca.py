@@ -51,9 +51,11 @@ class Escolhida:
 
     @property
     def nome(self) -> str:
-        """O nome do arquivo sem o ``.json``; o da comunidade, que se chama pela chave do jogo,
-        fica com o rótulo da origem."""
-        if self.arquivo is None or CHAVE_DE_JOGO.fullmatch(self.arquivo.stem):
+        """Como a faixa a chama: a de quem joga, pelo nome que ela deu ao arquivo (sem o
+        ``.json``); a estudada, a da comunidade e a de arquivo que se chama pela chave do jogo,
+        pelo rótulo da origem, na língua da janela."""
+        if (self.origem != "sua" or self.arquivo is None
+                or CHAVE_DE_JOGO.fullmatch(self.arquivo.stem)):
             return self.rotulo
         return self.arquivo.stem
 

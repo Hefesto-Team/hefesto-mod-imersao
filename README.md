@@ -30,7 +30,8 @@ sentidos  →  derivados  →  estados  →  regras  →  efeitos  →  a porta
   vale.
 - As `entradas` da receita são as opções da janela «Configurar»: o motor lê o `opcoes.json` salvo
   e o arrasto ao vivo. O «Ajuste» em «Sempre o universal» ignora a receita do jogo, e a faixa diz
-  que o jogo aberto a tem na linha «Ajuste do jogo», com o nome dela; em «Automático», vale a do
+  que o jogo aberto a tem na linha «Ajuste do jogo» (a sua, pelo nome do arquivo; a estudada e a
+  da comunidade, pela origem); em «Automático», vale a do
   jogo aberto, e o universal quando ele não tem. A escolha da «Receita» de
   antes da 0.5.6 vira a do «Ajuste» de mesmo sentido, e o «O golpe vai para» sai: o golpe vai a
   quem levou.

@@ -8,9 +8,15 @@
   processo confere o Python antes de importar o resto: com um menor que o 3.10, sai com o código 2 e uma linha no
   diário, em vez de cair no import e a janela mostrar só «Caiu N vezes seguidas». Saem o `agora` da busca das
   receitas e o `para_todos`, que nada pedia.
-- Com o «Ajuste» em «Sempre o universal», a faixa do alto da janela ganha a linha «Ajuste do jogo» com o nome da
-  receita que o jogo aberto tem (a de quem joga, a estudada ou a da comunidade): quem escolheu o universal vê o que
-  deixou de fora, e trocar para «Automático» a faz valer. Sem receita do jogo, ou em «Automático», a linha não aparece.
+- Com o «Ajuste» em «Sempre o universal», a faixa do alto da janela ganha a linha «Ajuste do jogo» com a
+  receita que o jogo aberto tem: a de quem joga, pelo nome do arquivo; a estudada e a da comunidade, pela origem
+  («Receita estudada», «Receita da comunidade»). Quem escolheu o universal vê o que deixou de fora, e trocar para
+  «Automático» a faz valer. Sem receita do jogo, ou em «Automático», a linha não aparece.
+- A receita escrita à mão com um item do tipo errado (uma lista onde vai um texto, um objeto onde vai uma
+  chave) se recusa com a linha, como as outras, em vez de derrubar a extensão ao nascer; a chave do jogo, o id e
+  a cor com uma quebra de linha no fim se recusam (antes, a receita entrava e nunca casava com o jogo), e o
+  gatilho «desliga» não aceita `tipo`. A resposta que a rede corta no meio conta como falha da busca das
+  receitas, com a espera de sempre.
 - O índice das receitas da comunidade traz a data em que foi assinado, e a extensão recusa o índice sem ela ou
   mais velho que o guardado: a assinatura velha, que segue boa, já não traz de volta a receita que o índice novo
   retirou. O campo `anticheat` sai do índice e da extensão: o aviso é um só, o do Hefesto na chave «Memória
