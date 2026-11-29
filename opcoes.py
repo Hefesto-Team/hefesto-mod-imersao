@@ -38,6 +38,8 @@ CONTROLE_DA_FORCA = "forca"
 CONTROLE_DO_VOLUME = "volume"
 NIVEIS_DO_CONTROLE = (0, 25, 50, 75, 100)
 NIVEL_PADRAO = 100
+NIVEL_PADRAO_DO_CONTROLE = {CONTROLE_DA_FORCA: NIVEL_PADRAO, CONTROLE_DO_VOLUME: NIVEIS_DO_CONTROLE[1]}
+FONTE_DO_SOM_BAIXINHO = "jogo"
 CONTROLES_DO_CARTAO = (
     (CONTROLE_DA_FORCA, "Força", "A força de tudo o que este controle sente, vezes a Força geral"),
     (CONTROLE_DO_VOLUME, "Volume", "O volume do alto-falante deste controle; não mexe na Força"),
@@ -152,6 +154,15 @@ def pedido_do_corpo(opcoes: dict[str, Any], forca_do_controle: float = 1.0,
     return pedido
 
 
+def pedido_do_alto_falante(opcoes: dict[str, Any], volume_do_controle: float) -> dict[str, Any]:
+    """O ``alto_falante.ligar`` de um controle, sem o ``uniq`` e o prazo: o Som baixinho, a fonte
+    «só o jogo» no volume do cartão dele. Em zero, ou com o canal do alto-falante desligado, nada."""
+    volume = round(min(1.0, max(0.0, volume_do_controle)), 3)
+    if volume <= 0 or CANAIS["canal_som"] in canais_calados(opcoes):
+        return {}
+    return {"fonte": FONTE_DO_SOM_BAIXINHO, "volume": volume}
+
+
 def topicos_calados(opcoes: dict[str, Any]) -> frozenset[str]:
     """Os tópicos dos sentidos que a janela desligou: o que vem deles não chega à receita."""
     return frozenset(t for ident, (topicos, padrao) in SENTIDOS.items()
@@ -212,7 +223,7 @@ def controles_calados(dados: Path | None) -> frozenset[str]:
 
 def niveis_dos_controles(dados: Path | None) -> dict[str, dict[str, int]]:
     """A Força e o volume de cada controle, ``{controle: {id: nível}}``, pelo ``id`` do cartão;
-    o que falta ou está fora dos níveis vale 100."""
+    o que falta ou está fora dos níveis vale o padrão (a Força em 100, o volume no primeiro degrau)."""
     if dados is None:
         return {}
     lidos = _ler(dados / ARQUIVO_DOS_CONTROLES)
@@ -227,7 +238,7 @@ def niveis_dos_controles(dados: Path | None) -> dict[str, dict[str, int]]:
 
 
 def nivel(niveis: dict[str, dict[str, int]], controle: str, ident: str) -> int:
-    return niveis.get(controle, {}).get(ident, NIVEL_PADRAO)
+    return niveis.get(controle, {}).get(ident, NIVEL_PADRAO_DO_CONTROLE.get(controle, NIVEL_PADRAO))
 
 
 def ajustar_o_nivel(niveis: dict[str, dict[str, int]], controle: str, ident: str,

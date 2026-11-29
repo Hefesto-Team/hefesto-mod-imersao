@@ -39,6 +39,7 @@
     "escrever:leds",
     "escrever:mira",
     "escrever:corpo",
+    "escrever:alto_falante",
     "publicar:acessorios.estado",
     "rede:internet"
   ],

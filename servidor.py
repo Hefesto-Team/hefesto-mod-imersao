@@ -561,6 +561,7 @@ class Extensao:
         self.preset: str | None = None
         self.aplicar_o_estilo()
         self.saida.pedidos_do_corpo = self.pedidos_do_corpo
+        self.saida.pedidos_do_alto_falante = self.pedidos_do_alto_falante
         self.saida.nome_do_efeito = lambda efeito: rotulo_do_efeito(self.receita, efeito)
         self.testes: list[Teste] = []
         self.respondendo: set[asyncio.Task[None]] = set()
@@ -678,6 +679,20 @@ class Extensao:
             forca = ajustes.nivel(self.niveis, ajustes.CONTROLE_DA_FORCA, ident) / 100
             if pedido := ajustes.pedido_do_corpo(self.motor.opcoes, forca,
                                                  self.motor.sem_do_estilo):
+                pedidos[controle["uniq"]] = pedido
+        return pedidos
+
+    def pedidos_do_alto_falante(self) -> dict[str, dict[str, Any]]:
+        """O ``alto_falante.ligar`` de cada controle conectado que sente, quando vale o universal:
+        o Som baixinho, a fonte «só o jogo» no volume do cartão dele."""
+        if not self.receita.universal:
+            return {}
+        pedidos: dict[str, dict[str, Any]] = {}
+        for ident, controle in self._por_id():
+            if ident in self.calados:
+                continue
+            volume = ajustes.nivel(self.niveis, ajustes.CONTROLE_DO_VOLUME, ident) / 100
+            if pedido := ajustes.pedido_do_alto_falante(self.motor.opcoes, volume):
                 pedidos[controle["uniq"]] = pedido
         return pedidos
 

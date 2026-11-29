@@ -98,7 +98,7 @@ def test_cada_cartao_pela_cor_leva_a_forca_e_o_volume_lado_a_lado(tmp_path: Path
         f"{c['cor']} · {c['transporte'].upper()}" for c in MESA_MISTA]
     for aparelho in aparelhos:
         assert [(c["id"], c["rotulo"], c["tipo"], c["valor"]) for c in aparelho["controles"]] == [
-            ("forca", "Força", "escolha", "100"), ("volume", "Volume", "escolha", "100")]
+            ("forca", "Força", "escolha", "100"), ("volume", "Volume", "escolha", "25")]
         assert all(len(c["rotulo"]) <= 6 and c["dica"] for c in aparelho["controles"])
     do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.porta")
     manifesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto").ler_manifesto(
@@ -114,6 +114,7 @@ def test_a_forca_e_o_volume_de_cada_controle_valem_juntos_sem_uma_anular_a_outra
     porta = PortaDaMesa(MESA_MISTA)
     extensao = _extensao(porta, tmp_path, [
         ("forca", "jogador-1", "0"), ("forca", "jogador-2", "50"),
+        ("volume", "jogador-1", "100"), ("volume", "jogador-2", "100"),
         ("volume", "jogador-3", "25"), ("volume", "jogador-4", "0")])
     _correr(extensao, porta, 19_000, SUSTO)
     assert _susto(porta, UM) == 0.0 and _volume(porta, UM) == 1.0
@@ -122,14 +123,16 @@ def test_a_forca_e_o_volume_de_cada_controle_valem_juntos_sem_uma_anular_a_outra
     assert _susto(porta, QUATRO) == 1.0 and _volume(porta, QUATRO) is None
     guardado = json.loads((tmp_path / ajustes.ARQUIVO_DOS_CONTROLES).read_text(encoding="utf-8"))
     assert guardado == {"calados": [], "forca": {"jogador-1": 0, "jogador-2": 50},
-                        "volume": {"jogador-3": 25, "jogador-4": 0}}
+                        "volume": {"jogador-1": 100, "jogador-2": 100, "jogador-3": 25,
+                                   "jogador-4": 0}}
 
 
 def test_a_forca_geral_multiplica_a_do_controle(tmp_path: Path) -> None:
     (tmp_path / "opcoes.json").write_text(json.dumps({"forca_geral": 50}), encoding="utf-8")
     porta = PortaDaMesa(MESA_MISTA[:2])
     extensao = _extensao(porta, tmp_path, [("forca", "jogador-2", "50"),
-                                           ("volume", "jogador-2", "50")])
+                                           ("volume", "jogador-2", "50"),
+                                           ("volume", "jogador-1", "100")])
     _correr(extensao, porta, 19_000, SUSTO)
     assert (_susto(porta, UM), _volume(porta, UM)) == (0.5, 0.5)
     assert (_susto(porta, DOIS), _volume(porta, DOIS)) == (0.25, 0.25)
@@ -157,5 +160,5 @@ def test_o_nivel_fica_guardado_com_os_calados_e_o_torto_nao_muda_nada(tmp_path: 
     assert de_novo.niveis == {"forca": {"jogador-2": 75}, "volume": {}}
     assert de_novo.calados == frozenset({"jogador-3"})
     cartao = next(a for a in de_novo.aparelhos() if a["id"] == "jogador-2")
-    assert [c["valor"] for c in cartao["controles"]] == ["75", "100"]
+    assert [c["valor"] for c in cartao["controles"]] == ["75", "25"]
     assert all("aa:bb" not in json.dumps(a) for a in de_novo.aparelhos())

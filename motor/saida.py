@@ -39,6 +39,11 @@ A batida do padrão que se repete, desenhada no motor pelo envelope, conta no te
 :data:`VAGA_DO_EVENTO` escritas livres e mais a do zero que a encerra, e a que não cabe se adia,
 nunca o evento.
 
+O Som baixinho (a fonte «só o jogo» no alto-falante de cada controle, com o Volume dele) vai pelo
+``alto_falante.ligar`` (:meth:`Saida.ligar_o_alto_falante`), do mesmo jeito: um pedido por controle,
+renovado a cada :data:`RENOVA_MS`, solto pelo vazio quando o controle sai do pedido e na saída da
+extensão; a porta que cede diz o motivo, e a que não conhece o pedido o cala.
+
 O Som no corpo e os Gatilhos que vibram vão pelo ``corpo.ligar`` (:meth:`Saida.ligar_o_corpo`), um
 pedido por controle com o prazo :data:`ATE_MS_DO_CORPO`, renovado a cada :data:`RENOVA_MS` e no
 tique em que muda; o controle que sai do pedido recebe o vazio, que o solta. A recusa vai a quem
@@ -85,6 +90,8 @@ MOTIVOS_POR_CODIGO = {MAIS_FRACO: "cedeu", SEM_PONTE: "sem_ponte", SEM_PERMISSAO
 MOTIVO_DA_PORTA = re.compile(r"^[a-z][a-z0-9_]{0,23}\Z")
 MODOS_QUE_CALAM = ("nativo", "steam_input")
 ATE_MS_DO_CORPO = 5000
+ATE_MS_DO_ALTO_FALANTE = 5000
+CANAL_DO_ALTO_FALANTE = "alto_falante"
 ATE_MS_DO_GATILHO_CONTINUO = 5000
 CANAL_DO_CORPO = "corpo"
 METODOS_COM_EFEITO = ("luz.set", "vibracao.set", "gatilho.set", "haptica.tocar", "som.tocar",
@@ -149,6 +156,9 @@ class Saida:
         self.corpos: dict[str, tuple[float, dict[str, Any], bool]] = {}
         self.corpos_do_tique: list[tuple[str, str]] = []
         self.pedidos_do_corpo: Callable[[], dict[str, dict[str, Any]]] | None = None
+        self.sem_alto_falante = False
+        self.altos: dict[str, tuple[float, dict[str, Any], bool]] = {}
+        self.pedidos_do_alto_falante: Callable[[], dict[str, dict[str, Any]]] | None = None
         self._no_teto: set[Chave] = set()
         self._falhou: set[Chave] = set()
         self._ditas: set[tuple[Chave, str, Any]] = set()
@@ -329,6 +339,49 @@ class Saida:
             self.corpos[uniq] = (t_ms, pedido, True)
             self.corpos_do_tique.extend((uniq, nome) for parte, nome in PARTES_DO_CORPO
                                         if parte in pedido)
+
+    async def ligar_o_alto_falante(self, t_ms: float, desejados: dict[str, dict[str, Any]]) -> None:
+        """O ``alto_falante.ligar`` de cada controle em ``desejados`` (``{uniq: {fonte, volume}}``)
+        que mudou ou vence a renovação, e o vazio no que saiu do pedido, que o solta. A porta que
+        cede (``cedeu``) diz o motivo, e o pedido se tenta de novo na renovação."""
+        if self.sem_alto_falante:
+            return
+        querem = {uniq for uniq, pedido in desejados.items() if pedido}
+        for uniq in sorted(set(self.altos) - querem):
+            _t, _pedido, aceito = self.altos.pop(uniq)
+            if aceito:
+                self.janela.append((t_ms, uniq))
+                with contextlib.suppress(RuntimeError, OSError, asyncio.TimeoutError):
+                    await self._pedir("alto_falante.ligar",
+                                      {"uniq": uniq, "ate_ms": ATE_MS_DO_ALTO_FALANTE})
+        for uniq in sorted(querem):
+            pedido = desejados[uniq]
+            antes = self.altos.get(uniq)
+            if antes is not None and antes[1] == pedido and t_ms - antes[0] < RENOVA_MS:
+                continue
+            if not self._cabe(t_ms, uniq):
+                continue
+            self.janela.append((t_ms, uniq))
+            try:
+                resposta = await self._pedir("alto_falante.ligar", {
+                    "uniq": uniq, **pedido, "ate_ms": ATE_MS_DO_ALTO_FALANTE})
+            except (RuntimeError, OSError, asyncio.TimeoutError) as exc:
+                codigo = getattr(exc, "codigo", None)  # (noqa-acento)
+                if codigo in (METODO_DESCONHECIDO, SEM_PERMISSAO):
+                    self.sem_alto_falante = True
+                    self.altos.clear()
+                    self._diario(f"a porta não liga a fonte do alto-falante ({exc}): o Som "
+                                 "baixinho fica calado")
+                    return
+                self.altos[uniq] = (t_ms, pedido, False)
+                self.recusas_do_tique.append((uniq, CANAL_DO_ALTO_FALANTE, "nao_escreveu" if (
+                    codigo == NAO_ESCREVEU) else motivo_da_recusa(codigo, getattr(exc, "dados", None))))
+                continue
+            cedeu = isinstance(resposta, dict) and resposta.get("alto_falante") == "cedeu"
+            self.altos[uniq] = (t_ms, pedido, True)
+            if cedeu:
+                self.recusas_do_tique.append((uniq, CANAL_DO_ALTO_FALANTE,
+                                              motivo_da_recusa(None, resposta)))
 
     def tirar_as_recusas(self) -> list[tuple[str, str, str]]:
         """As recusas da porta desde a última chamada: ``(uniq, canal da escrita, motivo)``."""
@@ -521,6 +574,8 @@ class Saida:
         self._tocados &= vivos
         if self.pedidos_do_corpo is not None:
             await self.ligar_o_corpo(t_ms, self.pedidos_do_corpo())
+        if self.pedidos_do_alto_falante is not None:
+            await self.ligar_o_alto_falante(t_ms, self.pedidos_do_alto_falante())
 
     @staticmethod
     def _sem_marca(params: dict[str, Any]) -> dict[str, Any]:
@@ -600,14 +655,26 @@ class Saida:
         if self._no_teto or self._falhou or any(
                 self._viva_no_controle(chave, params) for chave, (_, params) in self.escrito.items()):
             return 0.0
-        if self.sem_corpo or self.pedidos_do_corpo is None:
-            return None
-        querem = {uniq: pedido for uniq, pedido in self.pedidos_do_corpo().items() if pedido}
-        if set(self.corpos) - querem.keys():
+        prazos = [
+            self._prazo_do_pedido(t_ms, pedidos(), guardados)
+            for pedidos, guardados, sem in (
+                (self.pedidos_do_corpo, self.corpos, self.sem_corpo),
+                (self.pedidos_do_alto_falante, self.altos, self.sem_alto_falante))
+            if pedidos is not None and not sem]
+        if 0.0 in prazos:
+            return 0.0
+        validos = [p for p in prazos if p is not None]
+        return min(validos) if validos else None
+
+    @staticmethod
+    def _prazo_do_pedido(t_ms: float, desejados: dict[str, dict[str, Any]],
+                         guardados: dict[str, tuple[float, dict[str, Any], bool]]) -> float | None:
+        querem = {uniq: pedido for uniq, pedido in desejados.items() if pedido}
+        if set(guardados) - querem.keys():
             return 0.0
         prazo: float | None = None
         for uniq, pedido in querem.items():
-            antes = self.corpos.get(uniq)
+            antes = guardados.get(uniq)
             if antes is None or antes[1] != pedido:
                 return 0.0
             resta = max(0.0, antes[0] + RENOVA_MS - t_ms)
@@ -632,8 +699,11 @@ class Saida:
         """
         self.recusados.clear()
         pedidos, self.pedidos_do_corpo = self.pedidos_do_corpo, None
+        altos, self.pedidos_do_alto_falante = self.pedidos_do_alto_falante, None
         try:
             await self.aplicar(t_ms, {})
             await self.ligar_o_corpo(t_ms, {})
+            await self.ligar_o_alto_falante(t_ms, {})
         finally:
             self.pedidos_do_corpo = pedidos
+            self.pedidos_do_alto_falante = altos
