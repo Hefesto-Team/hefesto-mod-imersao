@@ -565,20 +565,22 @@ class Extensao:
         return escolha_da_receita(self.opcoes)
 
     async def assinar(self) -> None:
-        """Assina o que a receita de agora lê e ainda não estava assinado, e solta o tópico cuja
-        chave a janela desligou ou cujo pedido a receita mudou. Os tópicos sem parâmetro vão num
+        """Assina o que a receita de agora lê e ainda não estava assinado, e solta todo tópico que
+        ela não lê (a receita trocou) ou cuja chave a janela desligou, e o de pedido mudado. Os tópicos sem parâmetro vão num
         pedido só; o que leva ``memoria`` ou ``tela`` vai num pedido por tópico, com as leituras da
         receita na língua da porta, e a recusa de um não derruba os outros."""
         querem = topicos_assinados(self.receita, self.opcoes)
         if self.vendo and ajustes.TOPICO_DA_TELA not in querem:
             querem.append(ajustes.TOPICO_DA_TELA)
         pedidos = {t: self.receita.pedido_do_topico(t) for t in querem}
-        sobram = sorted({t for t in self.assinados if not ajustes.topico_ligado(t, self.opcoes)}
+        sobram = sorted({t for t in self.assinados if t not in pedidos}
                         | {t for t in querem if t in self.assinados
                            and self._assinado_com.get(t) != pedidos[t]})
         if sobram:
             await self.porta.pedir("eventos.desassinar", {"topicos": sobram})
             self.assinados -= set(sobram)
+            for topico in sobram:
+                self._assinado_com.pop(topico, None)
         faltam = [t for t in querem if t not in self.assinados]
         await self._assinar([t for t in faltam if not pedidos[t]], {})
         for topico in (t for t in faltam if pedidos[t]):

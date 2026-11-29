@@ -2,6 +2,10 @@
 
 ## Na próxima versão
 
+- A troca de receita solta o que a nova não lê: do universal para uma receita sem microfone nem movimento, a
+  extensão desassina os dois, e a captura do microfone deixa de ficar aberta para nada; quando o universal volta,
+  assina de novo. Antes só saía o tópico cuja chave a janela desligava. O que a receita lê, a conexão e o
+  `perfil.jogo` ficam, e a tela que se pediu para ver segue assinada.
 - O README diz o estado de hoje (em uso desde a 0.5.6, de um a quatro controles, o Python 3.10 que pede) e o
   `pyproject.toml` repete a versão do manifesto, com uma prova que reprova se uma das duas andar sozinha. A
   tabela do formato marca como reservado o que o motor não lê (`janela`, `confere`) e ganha a entrada `escolha`. O
