@@ -16,6 +16,7 @@ import tempfile
 import textwrap
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -23,6 +24,7 @@ from apoio import (
     COBERTO,
     DOIS,
     O_JOGO_ESCREVE,
+    PERMISSOES_DO_MANIFESTO,
     QUATRO,
     RAIZ,
     SOLTO,
@@ -306,6 +308,35 @@ def test_a_porta_de_mentira_recusa_a_assinatura_que_a_do_hefesto_recusa() -> Non
     assert vazia is not None and vazia.codigo == porta.CODE_INVALID_PARAMS
 
 
+PEDIDOS_QUE_A_PORTA_RECUSA: list[tuple[dict[str, Any], frozenset[str] | None]] = [
+    ({"topicos": []}, None),
+    ({"topicos": "jogo.vibracao"}, None),
+    ({"topicos": ["jogo.inventado"]}, frozenset({"ler:jogo.inventado"})),
+    ({"topicos": ["jogo.memoria"], "memoria": MEMORIA}, frozenset()),
+    ({"topicos": ["jogo.memoria"]}, None),
+    ({"topicos": ["jogo.memoria"], "memoria": {"entradas": "vida"}}, None),
+    ({"topicos": ["jogo.memoria"], "memoria": {**MEMORIA, "faixa": [1, 2]}}, None),
+    ({"topicos": ["jogo.tela"], "tela": {"regioes": "toda"}}, None),
+    ({"topicos": ["jogo.vibracao"], "dedos": True}, None),
+    ({"topicos": ["jogo.vibracao"], "dedos": "sim"}, None),
+]
+
+
+@pytest.mark.parametrize(("params", "permissoes"), PEDIDOS_QUE_A_PORTA_RECUSA)
+def test_a_porta_de_mentira_recusa_com_o_codigo_e_a_frase_do_assinar_de_verdade(
+        params: dict[str, Any], permissoes: frozenset[str] | None) -> None:
+    """O ``Porta._assinar`` do Hefesto e a porta de mentira, lado a lado, no mesmo pedido."""
+    porta = _porta_ou_pular()
+    vale = PERMISSOES_DO_MANIFESTO | {"ler:jogo.tela"} if permissoes is None else permissoes
+    con = SimpleNamespace(sessao=SimpleNamespace(permissoes=vale), quer_os_dedos=False)
+    with pytest.raises(porta.RecusaError) as verdade:
+        porta.Porta._assinar(SimpleNamespace(), con, None, params)
+    mentira = _assinar(params["topicos"], vale, **{k: v for k, v in params.items()
+                                                  if k != "topicos"})
+    assert mentira is not None, f"a porta de mentira aceitou o que a de verdade recusa: {params}"
+    assert (mentira.codigo, str(mentira)) == (verdade.value.codigo, verdade.value.frase)
+
+
 def test_a_porta_de_mentira_aceita_a_assinatura_que_a_do_hefesto_aceita() -> None:
     _porta_ou_pular()
     assert _assinar(["jogo.vibracao", "botoes"]) is None
@@ -321,7 +352,7 @@ def test_as_respostas_da_porta_de_mentira_tem_o_codigo_da_porta_de_verdade() -> 
 
 
 def test_a_escrita_de_mentira_responde_coberto_solto_teto_e_jogo_sem_escrever() -> None:
-    porta = EscritasDeMentira(respostas={
+    porta = EscritasDeMentira().responder({
         "luz.set": COBERTO, "gatilho.set": SOLTO, "motor.set": TETO_CHEIO,
         "vibracao.set": O_JOGO_ESCREVE})
 

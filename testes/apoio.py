@@ -67,8 +67,8 @@ def conferir_a_assinatura(
         params: dict[str, Any], permissoes: Collection[str] = PERMISSOES_DO_MANIFESTO) -> None:
     """O ``eventos.assinar`` conferido pelas funções da porta de verdade, como ela o confere.
 
-    Tópico desconhecido, falta de permissão, ``jogo.memoria`` sem ``memoria`` e ``jogo.tela`` com
-    região torta viram :class:`Recusa` com o código e a frase da porta. Sem o Hefesto importável,
+    Tópico desconhecido, falta de permissão, ``dedos`` sem ``entradas``, ``jogo.memoria`` sem
+    ``memoria`` e ``jogo.tela`` com região torta viram :class:`Recusa` com o código e a frase da porta. Sem o Hefesto importável,
     nada se confere.
     """
     porta = porta_do_hefesto()
@@ -83,6 +83,10 @@ def conferir_a_assinatura(
                 raise porta.RecusaError(porta.CODE_INVALID_PARAMS, f"tópico desconhecido: {topico}")
             if f"ler:{topico}" not in permissoes:
                 raise porta.RecusaError(porta.CODE_SEM_PERMISSAO, f"falta a permissão ler:{topico}")
+        dedos = params.get("dedos", False)
+        if not isinstance(dedos, bool) or (dedos and "entradas" not in topicos):
+            raise porta.RecusaError(
+                porta.CODE_INVALID_PARAMS, "dedos é true ou false, com o tópico entradas")
         if "jogo.memoria" in topicos:
             porta._pedido_da_memoria(params)
         if "jogo.tela" in topicos:
@@ -94,9 +98,9 @@ def conferir_a_assinatura(
 class EscritasDeMentira:
     """O ``pedir`` da porta sem socket: guarda ``(instante, método, params)`` de cada escrita.
 
-    ``respostas`` liga a um método a resposta da porta de verdade (:data:`COBERTO`, :data:`SOLTO`, ou
-    uma :class:`Recusa` como :data:`TETO_CHEIO` e :data:`O_JOGO_ESCREVE`); o pedido que ela não
-    deixa passar não se escreve. ``com_haptica`` e ``com_som`` dizem se a porta conhece ``haptica.tocar`` e ``som.tocar``;
+    :meth:`responder` liga a um método a resposta da porta de verdade (:data:`COBERTO`,
+    :data:`SOLTO`, ou uma :class:`Recusa` como :data:`TETO_CHEIO` e :data:`O_JOGO_ESCREVE`); o
+    pedido que ela não deixa passar não se escreve. ``com_haptica`` e ``com_som`` dizem se a porta conhece ``haptica.tocar`` e ``som.tocar``;
     sem eles, a resposta é o -32601 de método desconhecido. Com ``devolve``, o ``luz.set`` e o
     ``gatilho.set`` que levam ``ate_ms`` respondem ``devolve: true``, como a porta que devolve o
     que havia quando o prazo vence. Como no Hefesto, o ``haptica.tocar``
@@ -105,15 +109,20 @@ class EscritasDeMentira:
     """
 
     def __init__(self, com_haptica: bool = False, com_som: bool = False,
-                 devolve: bool = False, respostas: dict[str, Any] | None = None) -> None:
+                 devolve: bool = False) -> None:
         self.agora = 0.0
         self.devolve = devolve
-        self.ligadas: dict[str, Any] = dict(respostas or {})
+        self.ligadas: dict[str, Any] = {}
         self.escritas: list[tuple[float, str, dict[str, Any]]] = []
         self.com_haptica = com_haptica
         self.com_som = com_som
         self.registrados: set[str] = set()
         self.registros: list[tuple[int, str]] = []
+
+    def responder(self, respostas: dict[str, Any]) -> EscritasDeMentira:
+        """Liga as ``respostas`` por método e devolve a própria porta."""
+        self.ligadas.update(respostas)
+        return self
 
     async def pedir(self, metodo: str, params: dict[str, Any]) -> dict[str, Any]:
         if (metodo in ("haptica.tocar", "haptica.registrar") and not self.com_haptica) or (
