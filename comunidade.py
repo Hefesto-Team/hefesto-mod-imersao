@@ -41,8 +41,8 @@ TETO_DA_ASSINATURA = 1024
 UMA_HORA_S = 60 * 60
 UM_DIA_S = 24 * UMA_HORA_S
 RECUOS_S = (UMA_HORA_S, 6 * UMA_HORA_S, UM_DIA_S)
-CAMINHO_DA_RECEITA = re.compile(r"^steam/(steam_app_[0-9]{1,12})/([a-z0-9][a-z0-9-]{0,47})\.json$")
-SHA256 = re.compile(r"^[0-9a-f]{64}$")
+CAMINHO_DA_RECEITA = re.compile(r"steam/(steam_app_[0-9]{1,12})/([a-z0-9][a-z0-9-]{0,47})\.json")
+SHA256 = re.compile(r"[0-9a-f]{64}")
 
 _P = 2**255 - 19
 _L = 2**252 + 27742317777372353535851937790883648493
@@ -238,8 +238,8 @@ def ler_o_indice(bruto: bytes, minisig: bytes, chave_publica: str = CHAVE_PUBLIC
     entradas: list[Entrada] = []
     for item in itens:
         with contextlib.suppress(KeyError, TypeError, ValueError):
-            achado = CAMINHO_DA_RECEITA.match(item["arquivo"])
-            if (achado and achado.group(1) == item["chave"] and SHA256.match(item["sha256"])
+            achado = CAMINHO_DA_RECEITA.fullmatch(item["arquivo"])
+            if (achado and achado.group(1) == item["chave"] and SHA256.fullmatch(item["sha256"])
                     and isinstance(item["tamanho"], int) and 0 < item["tamanho"] <= TAMANHO_MAXIMO):
                 entradas.append(Entrada(item["chave"], achado.group(2), item["arquivo"],
                                         item["sha256"], item["tamanho"],
@@ -384,7 +384,7 @@ class Comunidade:
         entradas = self.indice_conferido()
         if agora or entradas is None or self.vencido():
             entradas = self.atualizar_o_indice()
-        if chave is None or not CHAVE_DE_JOGO.match(chave):
+        if chave is None or not CHAVE_DE_JOGO.fullmatch(chave):
             return {"tipo": "procurado", "achou": False}
         entrada = self.entrada_do_jogo(chave, entradas)
         if entrada is None:

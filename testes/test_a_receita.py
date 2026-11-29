@@ -199,3 +199,99 @@ def test_o_aninhamento_fundo_e_o_numero_sem_fim_recusam_com_a_linha() -> None:
     sem_fim = '{\n "formato": 1,\n "motor": ">=1,<2",\n "regras": ' + "9" * 5000 + "\n}"
     recusa = _recusa(sem_fim)
     assert "número de 5000 algarismos" in str(recusa) and recusa.linha == 4
+
+
+_EFEITO_LUZ = {"a": {"canal": "luz", "cor": "#ff0000"}}
+_ENTRADA_ESCOLHA = {"rotulo": "R", "tipo": "escolha", "padrao": "a"}  # (noqa-acento)
+
+
+@pytest.mark.parametrize(("onde", "mais"), [
+    ("permissoes", {"permissoes": [{}]}),  # (noqa-acento)
+    ("entao", {"efeitos": _EFEITO_LUZ, "regras": [{"quando": "1", "entao": [["a"]]}]}),
+    ("escolhas", {"entradas": {"x": {**_ENTRADA_ESCOLHA, "escolhas": [[1]]}}}),
+    ("janela", {"jogo": {"janela": [{}]}}),
+    ("para", {"efeitos": _EFEITO_LUZ,
+              "regras": [{"quando": "1", "entao": "a", "para": [["p1"]]}]}),
+    ("sobe_com", {"derivados": {"d": {"acumula": {"sobe_com": [{}], "passo": 0.1,
+                                                  "meia_vida_ms": 100}}}}),
+    ("canal", {"efeitos": {"a": {"canal": []}}}),
+    ("modo", {"efeitos": {"a": {"canal": "gatilho", "modo": {}}}}),
+])
+def test_o_item_que_nao_e_do_tipo_recusa_com_a_linha_e_nao_levanta_outra_coisa(
+        onde: str, mais: dict[str, Any]) -> None:
+    """As oito entradas do fuzz da auditoria: cada uma levantava ``TypeError`` ao entrar como chave
+    de conjunto ou de dicionário; agora a recusa tem a linha do item torto."""
+    recusa = _recusa(json.dumps(_base(**mais), indent=1))
+    assert recusa.linha > 1, (onde, str(recusa))
+    assert str(recusa).startswith(f"linha {recusa.linha}: "), (onde, str(recusa))
+
+
+def test_a_excecao_de_dentro_do_validador_sai_como_receita_recusada(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    from receita import formato
+
+    def quebrada(*_: Any) -> None:
+        raise RuntimeError("defeito forjado")
+
+    monkeypatch.setattr(formato, "_semantica", quebrada)
+    recusa = _recusa(json.dumps(_base(), indent=1))
+    assert recusa.linha == 1 and "forma inesperada" in str(recusa)
+    assert "RuntimeError" in str(recusa)
+
+
+def test_a_receita_torta_no_disco_deixa_o_universal_e_vai_ao_diario(
+        tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """O arquivo escrito à mão que quebra o validador por dentro não derruba a biblioteca."""
+    import servidor
+    from receita import formato
+    from receita.biblioteca import Biblioteca
+
+    pasta = tmp_path / "dados" / "receitas"
+    pasta.mkdir(parents=True)
+    (pasta / "torta.json").write_text(json.dumps(_base(permissoes=[{}]), indent=1))
+    diario: list[str] = []
+    biblioteca = Biblioteca(tmp_path / "estudadas", tmp_path / "dados",
+                            servidor.carregar_o_universal, diario.append)
+    assert biblioteca.para(None).origem == "universal"
+    assert any("torta.json" in frase and "linha 5" in frase for frase in diario), diario
+
+    def quebrada(*_: Any) -> None:
+        raise RuntimeError("defeito forjado")
+
+    monkeypatch.setattr(formato, "_semantica", quebrada)
+    (pasta / "forjada.json").write_text(json.dumps(_base(estados={}), indent=1))
+    diario.clear()
+    (pasta / "torta.json").unlink()
+    assert biblioteca.para(None).origem == "universal"
+    assert any("forjada.json" in frase and "forma inesperada" in frase for frase in diario), diario
+
+
+@pytest.mark.parametrize(("onde", "mais"), [
+    ("chave", {"jogo": {"chave": "steam_app_1\n"}}),
+    ("id", {"efeitos": {"x\n": {"canal": "luz", "cor": "#ff0000"}}}),
+    ("cor", {"efeitos": {"a": {"canal": "luz", "cor": "#ff0000\n"}}}),
+    ("build", {"jogo": {"builds": {"steam_buildid": ["1\n", "2"]}}}),
+    ("entrada de cor", {"entradas": {"c": {"rotulo": "C", "tipo": "cor", "padrao": "#ff0000\n"}}}),  # (noqa-acento)
+])
+def test_a_forma_fechada_nao_aceita_a_quebra_de_linha_no_fim(
+        onde: str, mais: dict[str, Any]) -> None:
+    recusa = _recusa(json.dumps(_base(**mais), indent=1))
+    assert recusa.linha > 1, (onde, str(recusa))
+    assert len(str(recusa).splitlines()) == len(recusa.erros), (onde, str(recusa))
+
+
+def test_o_gatilho_desliga_com_tipo_recusa_e_o_motor_nao_toca() -> None:
+    efeito = {"canal": "gatilho", "modo": "desliga", "lado": "r2", "tipo": "Vibração"}
+    recusa = _recusa(json.dumps(_base(efeitos={"g": efeito}), indent=1))
+    assert recusa.linha == 9 and "o modo «desliga» não leva tipo" in str(recusa)
+    from motor.efeitos import trigger_do_tipo
+    assert trigger_do_tipo("Vibração", efeito) is None
+    resiste = {**efeito, "modo": "resistencia", "posicao": 0, "forca": 8}  # (noqa-acento)
+    assert trigger_do_tipo("Vibração", resiste) == ("Vibration", [2, 8, 40])
+
+
+def test_o_id_do_controle_com_quebra_de_linha_no_fim_nao_vale() -> None:
+    import opcoes
+    assert opcoes.sentir(frozenset(), "jogador-1\n", False) == frozenset()
+    assert opcoes.sentir(frozenset(), "jogador-1", False) == frozenset({"jogador-1"})
+    assert opcoes.ajustar_o_nivel({}, opcoes.CONTROLE_DA_FORCA, "jogador-1\n", "50") == {}

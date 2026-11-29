@@ -25,20 +25,20 @@ FORMATO = 1
 MOTOR = 1
 TAMANHO_MAXIMO = 64 * 1024
 
-ID = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
-CHAVE_DE_JOGO = re.compile(r"^steam_app_[0-9]{1,12}$")
-BUILD = re.compile(r"^[0-9]{1,12}$")
-CAMPO_DO_EVENTO = re.compile(r"^[a-z_][a-z0-9_]*(?:\.[a-z0-9_]+){0,3}$")
-NOME_DO_EVENTO = re.compile(r"^[a-z][a-z0-9_.]{0,39}$")
-COR = re.compile(r"^#[0-9a-fA-F]{6}$")
-COR_DA_ENTRADA = re.compile(r"^\$[a-z][a-z0-9_]*$")
-HEXA = re.compile(r"^0x[0-9a-fA-F]{1,16}$")
-BASE64 = re.compile(r"^[A-Za-z0-9+/]+={0,2}$")
+ID = re.compile(r"[a-z][a-z0-9_]{0,31}")
+CHAVE_DE_JOGO = re.compile(r"steam_app_[0-9]{1,12}")
+BUILD = re.compile(r"[0-9]{1,12}")
+CAMPO_DO_EVENTO = re.compile(r"[a-z_][a-z0-9_]*(?:\.[a-z0-9_]+){0,3}")
+NOME_DO_EVENTO = re.compile(r"[a-z][a-z0-9_.]{0,39}")
+COR = re.compile(r"#[0-9a-fA-F]{6}")
+COR_DA_ENTRADA = re.compile(r"\$[a-z][a-z0-9_]*")
+HEXA = re.compile(r"0x[0-9a-fA-F]{1,16}")
+BASE64 = re.compile(r"[A-Za-z0-9+/]+={0,2}")
 TETO_DA_IMPRESSAO = 4096
 LEITURAS_POR_RECEITA = 64
 REGIOES_POR_RECEITA = 8
 ANCORAS = ("canto_sup_esq", "canto_sup_dir", "canto_inf_esq", "canto_inf_dir")
-_CLAUSULA = re.compile(r"^(>=|<=|==|>|<)?\s*(\d+)$")
+_CLAUSULA = re.compile(r"(>=|<=|==|>|<)?\s*(\d+)")
 
 TOPICOS_POR_CONTROLE = (
     "conexao", "entradas", "botoes", "movimento",  # (noqa-acento)
@@ -81,8 +81,13 @@ class ReceitaRecusada(ValueError):
 Erros = list[tuple[Caminho, str]]
 
 
+def _visivel(texto: str) -> str:
+    """O texto com a quebra de linha e o controle escritos, para a frase caber numa linha só."""
+    return repr(texto)[1:-1]
+
+
 def _onde(caminho: Caminho) -> str:
-    return ".".join(str(p) for p in caminho) or "a receita"
+    return _visivel(".".join(str(p) for p in caminho)) or "a receita"
 
 
 def _numero(valor: Any) -> bool:
@@ -104,11 +109,12 @@ class Texto(Esquema):
         if not isinstance(valor, str):
             erros.append((caminho, "pede um texto"))
         elif self.escolhas and valor not in self.escolhas:
-            erros.append((caminho, f"«{valor}» fora da lista ({', '.join(self.escolhas)})"))
+            erros.append((caminho, (f"«{_visivel(valor)}» fora da lista "
+                                    f"({', '.join(self.escolhas)})")))
         elif not 1 <= len(valor) <= self.maximo:
             erros.append((caminho, f"pede de 1 a {self.maximo} letras"))
-        elif self.forma is not None and not self.forma.match(valor):
-            erros.append((caminho, f"«{valor}» fora da forma"))
+        elif self.forma is not None and not self.forma.fullmatch(valor):
+            erros.append((caminho, f"«{_visivel(valor)}» fora da forma"))
 
 
 @dataclass(frozen=True)
@@ -163,7 +169,7 @@ class InteiroOuExpressao(Esquema):
 class PadraoDaEntrada(Esquema):
     def conferir(self, valor: Any, caminho: Caminho, erros: Erros) -> None:
         if not _numero(valor) and not isinstance(valor, bool) and not (
-                isinstance(valor, str) and (COR.match(valor) or (
+                isinstance(valor, str) and (COR.fullmatch(valor) or (
                     1 <= len(valor) <= 40 and not valor.startswith("#")))):
             erros.append((caminho, "pede um número, verdadeiro/falso, uma cor #rrggbb ou uma escolha"))
 
@@ -174,7 +180,7 @@ class TipoDoEfeito(Esquema):
 
     def conferir(self, valor: Any, caminho: Caminho, erros: Erros) -> None:
         tipos = TIPOS_POR_CANAL[self.canal]
-        if not isinstance(valor, str) or not (valor in tipos or COR_DA_ENTRADA.match(valor)):
+        if not isinstance(valor, str) or not (valor in tipos or COR_DA_ENTRADA.fullmatch(valor)):
             erros.append((caminho, (f"pede um tipo ({', '.join(tipos)}) ou a entrada de escolha "
                                     "($nome)")))
 
@@ -182,7 +188,7 @@ class TipoDoEfeito(Esquema):
 @dataclass(frozen=True)
 class CorOuEntrada(Esquema):
     def conferir(self, valor: Any, caminho: Caminho, erros: Erros) -> None:
-        if not isinstance(valor, str) or not (COR.match(valor) or COR_DA_ENTRADA.match(valor)):
+        if not isinstance(valor, str) or not (COR.fullmatch(valor) or COR_DA_ENTRADA.fullmatch(valor)):
             erros.append((caminho, "pede uma cor #rrggbb ou a entrada de cor ($nome)"))
 
 
@@ -204,9 +210,11 @@ class Lista(Esquema):
         for i, item in enumerate(valor):
             self.item.conferir(item, (*caminho, i), erros)
         if self.unicos:
-            vistos: set[Any] = set()
+            vistos: set[str] = set()
             for i, item in enumerate(valor):
-                if isinstance(item, str) and item in vistos:
+                if not isinstance(item, str):
+                    continue
+                if item in vistos:
                     erros.append(((*caminho, i), f"«{item}» repetido"))
                 vistos.add(item)
 
@@ -235,8 +243,9 @@ class Dicionario(Esquema):
         if len(valor) > self.maximo:
             erros.append((caminho, f"pede até {self.maximo} itens, e tem {len(valor)}"))
         for chave, item in valor.items():
-            if not ID.match(chave):
-                erros.append(((*caminho, chave), f"o id «{chave}» fora da forma (a-z, 0-9, _)"))
+            if not ID.fullmatch(chave):
+                erros.append(((*caminho, chave),
+                              f"o id «{_visivel(chave)}» fora da forma (a-z, 0-9, _)"))
             elif chave in expressao.PALAVRAS or chave in expressao.FUNCOES:
                 erros.append(((*caminho, chave), f"o id «{chave}» é palavra das expressões"))
             self.valor.conferir(item, (*caminho, chave), erros)
@@ -277,7 +286,7 @@ class Discriminado(Esquema):
             erros.append((caminho, "pede um objeto"))
             return
         chave = valor.get(self.campo)
-        if chave not in self.variantes:
+        if not isinstance(chave, str) or chave not in self.variantes:
             onde = (*caminho, self.campo) if self.campo in valor else caminho
             erros.append((onde, f"«{self.campo}» pede um de: {', '.join(self.variantes)}"))
             return
@@ -297,7 +306,7 @@ def clausulas(faixa: str) -> list[tuple[str, int]]:
     """As cláusulas de uma faixa como ``">=1,<2"``, a mesma sintaxe do manifesto."""
     saida = []
     for parte in faixa.split(","):
-        achado = _CLAUSULA.match(parte.strip())
+        achado = _CLAUSULA.fullmatch(parte.strip())
         if achado is None:
             raise ValueError(f"cláusula ilegível: «{parte.strip()}»")
         saida.append((achado.group(1) or "==", int(achado.group(2))))
@@ -433,6 +442,8 @@ class EfeitoDeGatilho(Esquema):
         if len(erros) != antes:
             return
         modo = valor["modo"]
+        if modo == "desliga" and "tipo" in valor:
+            erros.append(((*caminho, "tipo"), "o modo «desliga» não leva tipo"))
         if modo in ("arma", "rampa") and valor["fim"] <= valor["inicio"]:
             erros.append(((*caminho, "fim"), (f"o fim ({valor['fim']}) tem de passar do início "
                                              f"({valor['inicio']})")))
@@ -706,7 +717,7 @@ def _semantica(dados: dict[str, Any], erros: Erros) -> Receita:
                     erros.append(((*caminho, campo), "a entrada de escolha não tem faixa"))
             continue
         if entrada["tipo"] == "cor":
-            if not isinstance(entrada["padrao"], str) or not COR.match(entrada["padrao"]):  # (noqa-acento)
+            if not isinstance(entrada["padrao"], str) or not COR.fullmatch(entrada["padrao"]):  # (noqa-acento)
                 erros.append(((*caminho, "padrao"), "a entrada de cor tem padrão #rrggbb"))  # (noqa-acento)
             for campo in ("minimo", "maximo"):  # (noqa-acento)
                 if campo in entrada:
@@ -812,14 +823,14 @@ def _semantica(dados: dict[str, Any], erros: Erros) -> Receita:
                 if no is not None:
                     conferir_nomes(no, (*caminho, campo))
         tipo = efeito.get("tipo")
-        if isinstance(tipo, str) and COR_DA_ENTRADA.match(tipo):
+        if isinstance(tipo, str) and COR_DA_ENTRADA.fullmatch(tipo):
             entrada = entradas.get(tipo[1:], {})
             if entrada.get("tipo") != "escolha":
                 erros.append(((*caminho, "tipo"), f"«{tipo}» não é uma entrada de escolha da receita"))
             elif not set(entrada["escolhas"]) <= set(TIPOS_POR_CANAL[efeito["canal"]]):
                 erros.append(((*caminho, "tipo"), f"«{tipo}» oferece escolha que não é tipo deste canal"))
         cor = efeito.get("cor")
-        if (isinstance(cor, str) and COR_DA_ENTRADA.match(cor)
+        if (isinstance(cor, str) and COR_DA_ENTRADA.fullmatch(cor)
                 and entradas.get(cor[1:], {}).get("tipo") != "cor"):
             erros.append(((*caminho, "cor"), f"«{cor}» não é uma entrada de cor da receita"))
 
@@ -881,10 +892,17 @@ def ler_receita(bruto: bytes | str) -> Receita:
     except JsonRecusado as exc:
         raise ReceitaRecusada([(exc.linha, exc.mensagem)]) from exc
     erros: Erros = []
-    RECEITA.conferir(dados, (), erros)
     receita = None
-    if not erros:
-        receita = _semantica(dados, erros)
+    try:
+        RECEITA.conferir(dados, (), erros)
+        if not erros:
+            receita = _semantica(dados, erros)
+    except ReceitaRecusada:
+        raise
+    except Exception as exc:
+        frase = (f"a receita tem uma forma inesperada ({type(exc).__name__}): "
+                 "confira os tipos de cada campo")
+        raise ReceitaRecusada([(1, frase)]) from exc
     if erros or receita is None:
         vistos: set[tuple[int, str]] = set()
         saida = []

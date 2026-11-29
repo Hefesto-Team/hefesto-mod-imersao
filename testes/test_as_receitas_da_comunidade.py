@@ -156,6 +156,21 @@ def test_a_receita_do_indice_assinado_chega_e_vale_depois_da_sua_e_da_estudada(
     assert biblioteca.para(JOGO).origem == "sua"
 
 
+@pytest.mark.parametrize("campo", ["arquivo", "sha256"])
+def test_a_entrada_do_indice_com_quebra_de_linha_no_fim_nao_vale(
+        tmp_path: Path, campo: str) -> None:
+    repositorio = Repositorio({ARQUIVO: _receita()})
+    indice = json.loads(repositorio.arquivos["indice.json"])
+    indice["receitas"][0][campo] += "\n"
+    bruto = json.dumps(indice).encode("utf-8")
+    repositorio.arquivos["indice.json"] = bruto
+    repositorio.arquivos["indice.json.minisig"] = assinar_minisign(
+        SEMENTE, IDENT, bruto, "indice de provas").encode("utf-8")
+    resultado = _comunidade(tmp_path, repositorio).procurar(JOGO, agora=True)
+    assert resultado["achou"] is False
+    assert repositorio.pedidos == ["indice.json", "indice.json.minisig"]
+
+
 def test_o_indice_com_a_assinatura_errada_recusa_e_nada_se_baixa(tmp_path: Path) -> None:
     repositorio = Repositorio({ARQUIVO: _receita()}, semente=OUTRA)
     resultado = _comunidade(tmp_path, repositorio).procurar(JOGO, agora=True)

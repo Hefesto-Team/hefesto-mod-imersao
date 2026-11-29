@@ -26,7 +26,7 @@ TESTES: dict[str, tuple[str, ...]] = {
     "testar_gatilhos": ("tipo_do_l2", "tipo_do_r2"),
 }
 TOPICO_DA_TELA = "jogo.tela"
-ID_DO_CONTROLE = re.compile(r"^(?:jogador|controle)-[1-9][0-9]?$")
+ID_DO_CONTROLE = re.compile(r"(?:jogador|controle)-[1-9][0-9]?")
 FORCA = "forca_geral"
 FORCA_PADRAO = 100.0
 AJUSTE = "receita"
@@ -196,7 +196,7 @@ def controles_calados(dados: Path | None) -> frozenset[str]:
     if dados is None:
         return frozenset()
     calados = _ler(dados / ARQUIVO_DOS_CONTROLES).get("calados")
-    return frozenset(c for c in calados if isinstance(c, str) and ID_DO_CONTROLE.match(c)
+    return frozenset(c for c in calados if isinstance(c, str) and ID_DO_CONTROLE.fullmatch(c)
                      ) if isinstance(calados, list) else frozenset()
 
 
@@ -211,7 +211,7 @@ def niveis_dos_controles(dados: Path | None) -> dict[str, dict[str, int]]:
         bruto = lidos.get(controle)
         niveis[controle] = {ident: valor for ident, valor in (
             bruto.items() if isinstance(bruto, dict) else ())
-            if isinstance(ident, str) and ID_DO_CONTROLE.match(ident)
+            if isinstance(ident, str) and ID_DO_CONTROLE.fullmatch(ident)
             and valor in NIVEIS_DO_CONTROLE and not isinstance(valor, bool)}
     return niveis
 
@@ -225,7 +225,7 @@ def ajustar_o_nivel(niveis: dict[str, dict[str, int]], controle: str, ident: str
     """O clique num nível do cartão: ``valor`` é o ``id`` do botão (``"0"`` a ``"100"``); fora
     dos níveis ou de um controle conhecido, nada muda."""
     if (controle not in dict.fromkeys(c for c, _, _ in CONTROLES_DO_CARTAO)
-            or not ID_DO_CONTROLE.match(ident) or not isinstance(valor, str)
+            or not ID_DO_CONTROLE.fullmatch(ident) or not isinstance(valor, str)
             or not valor.isdigit() or int(valor) not in NIVEIS_DO_CONTROLE):
         return niveis
     novos = {c: dict(v) for c, v in niveis.items()}
@@ -243,7 +243,7 @@ def controles_do_cartao(niveis: dict[str, dict[str, int]], ident: str) -> list[d
 
 def sentir(calados: frozenset[str], ident: str, sente: bool) -> frozenset[str]:
     """A chave do controle na janela: ``sente`` falso o cala, verdadeiro o devolve."""
-    if not ID_DO_CONTROLE.match(ident):
+    if not ID_DO_CONTROLE.fullmatch(ident):
         return calados
     return calados - {ident} if sente else calados | {ident}
 

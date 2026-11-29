@@ -196,10 +196,11 @@ _TIPO_DO_MODO = {
 
 def trigger_do_tipo(tipo: str | None, efeito: dict[str, Any]) -> tuple[str, list[int]] | None:
     """O ``trigger.set`` do ``tipo`` escolhido, na força do ``efeito`` (de 1 a 8); ``None`` sem
-    tipo conhecido ou quando o tipo é o modo do próprio efeito, que segue como a receita o diz.
+    tipo conhecido, no modo ``desliga`` (que não toca nada) ou quando o tipo é o modo do próprio
+    efeito, que segue como a receita o diz.
     O :data:`SOLTO` não é tipo de ``trigger.set``: quem o escolhe não pede o gatilho."""
     fabrica = TIPOS_DO_GATILHO.get(tipo or "")
-    if fabrica is None or _TIPO_DO_MODO.get(efeito["modo"]) == tipo:
+    if fabrica is None or efeito["modo"] == "desliga" or _TIPO_DO_MODO.get(efeito["modo"]) == tipo:
         return None
     forca = max(1, min(FORCA_MAXIMA_DO_GATILHO,
                        round(forca_do_gatilho(efeito) * FORCA_MAXIMA_DO_GATILHO)))
