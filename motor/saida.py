@@ -82,7 +82,7 @@ TETO_CHEIO = -32014
 MOTIVOS_POR_CODIGO = {MAIS_FRACO: "cedeu", SEM_PONTE: "sem_ponte", SEM_PERMISSAO: "sem_permissao",
                       NAO_ESCREVEU: "anticheat", METODO_DESCONHECIDO: "porta_sem_o_pedido",
                       TETO_CHEIO: "teto"}
-MOTIVO_DA_PORTA = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
+MOTIVO_DA_PORTA = re.compile(r"^[a-z][a-z0-9_]{0,23}\Z")
 MODOS_QUE_CALAM = ("nativo", "steam_input")
 ATE_MS_DO_CORPO = 5000
 ATE_MS_DO_GATILHO_CONTINUO = 5000

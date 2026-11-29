@@ -15,6 +15,7 @@
 - A receita escrita à mão com um item do tipo errado (uma lista onde vai um texto, um objeto onde vai uma
   chave) se recusa com a linha, como as outras, em vez de derrubar a extensão ao nascer; a chave do jogo, o id e
   a cor com uma quebra de linha no fim se recusam (antes, a receita entrava e nunca casava com o jogo), e o
+  motivo que a porta devolve com quebra de linha no fim deixa de ir para o diário e a janela, e o
   gatilho «desliga» não aceita `tipo`. A resposta que a rede corta no meio conta como falha da busca das
   receitas, com a espera de sempre.
 - O índice das receitas da comunidade traz a data em que foi assinado, e a extensão recusa o índice sem ela ou
