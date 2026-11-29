@@ -250,13 +250,13 @@ def _evento_que_cria(nome: str) -> dict[str, Any]:
     if nome == "respondendo":
         return {"method": "evento", "params": {
             "topico": "extensao.acao", "nome": "extensao.acao", "uniq": None,
-            "dados": {"mod": "imersao", "acao": "testar_coracao", "alvo": None, "id": "abc"}}}
+            "dados": {"mod": "imersao", "acao": "testar_coracao", "alvo": None, "id": "abc"}}}  # (noqa-acento)
     return {"method": "evento", "params": {
         "topico": "perfil.jogo", "nome": "perfil.trocou", "uniq": None,
         "dados": {"jogo": "steam_app_1", "em_cena": True, "perfil": "Jogo"}}}
 
 
-@pytest.mark.parametrize(("nome", "metodo"), [("procurando", "procurar"),
+@pytest.mark.parametrize(("nome", "metodo"), [("procurando", "procurar"),  # (noqa-acento)
                                               ("respondendo", "responder_o_teste")])
 def test_a_tarefa_que_o_jogo_ou_o_clique_criam_tambem_encerra_a_extensao_quando_cai(
         nome: str, metodo: str, pasta_curta: Path, monkeypatch: pytest.MonkeyPatch,

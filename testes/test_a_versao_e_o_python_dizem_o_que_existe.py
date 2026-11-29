@@ -23,7 +23,7 @@ import servidor
 from motor import laco
 
 MANIFESTO = json.loads((RAIZ / "hefesto-mod.json").read_text(encoding="utf-8"))
-VERSAO = MANIFESTO["versao"]
+VERSAO = MANIFESTO["versao"]  # (noqa-acento)
 
 
 def _versao_do(texto: str, padrao: str) -> str:
@@ -74,7 +74,7 @@ def _forjar_o_python(versao: tuple[int, int, int]) -> subprocess.CompletedProces
                           capture_output=True, text=True, timeout=60, check=False)
 
 
-@pytest.mark.parametrize("versao", [(3, 9, 18), (3, 8, 0)])
+@pytest.mark.parametrize("versao", [(3, 9, 18), (3, 8, 0)])  # (noqa-acento)
 def test_com_um_python_menor_o_processo_sai_com_2_e_a_frase_sem_traceback(
         versao: tuple[int, int, int]) -> None:
     feito = _forjar_o_python(versao)
