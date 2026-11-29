@@ -99,6 +99,7 @@ TOPICOS_DA_PORTA = (
 )
 TETO_DAS_LINHAS = 6
 TETO_DO_ROTULO = 20
+TETO_DO_EFEITO = 30
 TETO_DO_VALOR = 40
 TETO_DOS_PRESENTES = 32
 PRESENTE_DA_MEMORIA = "le_a_memoria"
@@ -387,6 +388,16 @@ def nome_do_efeito(receita: Receita, efeito: str) -> str:
     return ROTULOS_DOS_CANAIS.get(str(canal), efeito)
 
 
+def rotulo_do_efeito(receita: Receita, efeito: str) -> str | None:
+    """O rótulo da entrada de mesmo nome do efeito, que a porta diz à janela com a escrita; o efeito
+    sem rótulo próprio fica sem nome, e a janela diz o canal."""
+    entrada = receita.secao("entradas").get(efeito, {})
+    rotulo = entrada.get("rotulo") if isinstance(entrada, dict) else None
+    if isinstance(rotulo, str) and rotulo.strip() and rotulo.strip().isprintable():
+        return rotulo.strip()[:TETO_DO_EFEITO]
+    return None
+
+
 class Teste:
     """O veredito de um clique de testar, controle a controle: tocou quando a porta aceitou a
     escrita do efeito testado, e não tocou com a frase da recusa dela ou o motivo da extensão."""
@@ -550,6 +561,7 @@ class Extensao:
         self.preset: str | None = None
         self.aplicar_o_estilo()
         self.saida.pedidos_do_corpo = self.pedidos_do_corpo
+        self.saida.nome_do_efeito = lambda efeito: rotulo_do_efeito(self.receita, efeito)
         self.testes: list[Teste] = []
         self.respondendo: set[asyncio.Task[None]] = set()
         self.ao_cair: Callable[[str, BaseException], None] = _cair_no_diario
@@ -841,7 +853,7 @@ class Extensao:
     def aparelhos(self) -> list[dict[str, Any]]:
         """Um cartão por controle conectado, com a chave de sentir; o ``id`` nunca é o
         ``uniq``."""
-        return [{"id": ident, "nome": ajustes.nome_do_controle(c, n),
+        return [{"id": ident, "nome": ajustes.nome_na_janela(c, n),
                  "ligado": ident not in self.calados,
                  "controles": ajustes.controles_do_cartao(self.niveis, ident)}
                 for n, (ident, c) in enumerate(self._por_id(), 1)]

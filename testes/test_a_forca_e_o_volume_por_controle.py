@@ -94,7 +94,8 @@ def test_cada_cartao_pela_cor_leva_a_forca_e_o_volume_lado_a_lado(tmp_path: Path
     porta = PortaDaMesa(MESA_MISTA)
     _extensao(porta, tmp_path)
     aparelhos = porta.estados[-1]["aparelhos"]
-    assert [a["nome"] for a in aparelhos] == [c["cor"] for c in MESA_MISTA]
+    assert [a["nome"] for a in aparelhos] == [
+        f"{c['cor']} · {c['transporte'].upper()}" for c in MESA_MISTA]
     for aparelho in aparelhos:
         assert [(c["id"], c["rotulo"], c["tipo"], c["valor"]) for c in aparelho["controles"]] == [
             ("forca", "Força", "escolha", "100"), ("volume", "Volume", "escolha", "100")]

@@ -87,6 +87,8 @@ MODOS_QUE_CALAM = ("nativo", "steam_input")
 ATE_MS_DO_CORPO = 5000
 ATE_MS_DO_GATILHO_CONTINUO = 5000
 CANAL_DO_CORPO = "corpo"
+METODOS_COM_EFEITO = ("luz.set", "vibracao.set", "gatilho.set", "haptica.tocar", "som.tocar",
+                      "leds.set")
 PARTES_DO_CORPO = (("som_no_corpo", "som no corpo"), ("gatilhos", "gatilhos que vibram"))
 
 Pedir = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
@@ -151,6 +153,8 @@ class Saida:
         self._falhou: set[Chave] = set()
         self._ditas: set[tuple[Chave, str, Any]] = set()
         self._quem: dict[Chave, frozenset[tuple[str, float]]] = {}
+        self._nomeado: dict[Chave, str] = {}
+        self.nome_do_efeito: Callable[[str], str | None] = lambda _efeito: None
         self._fins: dict[Chave, float] = {}
         self._continuos: set[Chave] = set()
         self._devolve: dict[Chave, bool] = {}
@@ -210,6 +214,8 @@ class Saida:
         self.escrito[chave] = (t_ms, params)
         self._fim_escrito[chave] = None if continuo else fim_ms
         enviado = params if fim_ms is None else {**params, "ate_ms": max(1, round(fim_ms - t_ms))}
+        if nome := self._efeito_da_escrita(chave, metodo, zero):
+            enviado = {**enviado, "efeito": nome}
         try:
             resposta = await self._pedir(metodo, enviado)
         except (RuntimeError, OSError, asyncio.TimeoutError) as exc:
@@ -328,6 +334,21 @@ class Saida:
         """As recusas da porta desde a última chamada: ``(uniq, canal da escrita, motivo)``."""
         recusas, self.recusas_do_tique = self.recusas_do_tique, []
         return recusas
+
+    def _efeito_da_escrita(self, chave: Chave, metodo: str, zero: bool) -> str | None:
+        """O nome do efeito que a escrita toca, para a porta o dizer à janela: o do pedido mais
+        novo entre os que a fazem; o zero que cala o efeito leva o nome que ele tinha."""
+        if metodo not in METODOS_COM_EFEITO:
+            return None
+        quem = self._quem.get(chave)
+        if zero or not quem:
+            return self._nomeado.get(chave)
+        nome = self.nome_do_efeito(max(quem, key=lambda q: (q[1], q[0]))[0])
+        if nome:
+            self._nomeado[chave] = nome
+        else:
+            self._nomeado.pop(chave, None)
+        return nome
 
     def _desfazer(self, chave: Chave, antes: tuple[float, dict[str, Any]] | None,
                   fim: float | None = None) -> None:
@@ -496,6 +517,7 @@ class Saida:
         self._ditas = {d for d in self._ditas if d[0] in desejo}
         self._devolve = {c: v for c, v in self._devolve.items() if c in self.escrito}
         self._fim_escrito = {c: v for c, v in self._fim_escrito.items() if c in self.escrito}
+        self._nomeado = {c: n for c, n in self._nomeado.items() if c in self.escrito}
         self._tocados &= vivos
         if self.pedidos_do_corpo is not None:
             await self.ligar_o_corpo(t_ms, self.pedidos_do_corpo())

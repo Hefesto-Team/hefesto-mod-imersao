@@ -186,6 +186,21 @@ def nome_do_controle(controle: dict[str, Any], posicao: int) -> str:
     return f"Jogador {numero}"
 
 
+TRANSPORTES = {"usb": "USB", "bt": "BT"}
+TETO_DO_NOME_NA_JANELA = 60
+
+
+def nome_na_janela(controle: dict[str, Any], posicao: int) -> str:
+    """O nome do cartão do controle: o de sempre, mais «· USB» ou «· BT» quando a porta diz o
+    transporte dele; sem ele, só o nome."""
+    nome = nome_do_controle(controle, posicao)
+    via = TRANSPORTES.get(str(controle.get("transporte")))
+    if via is None:
+        return nome
+    sufixo = f" · {via}"
+    return nome[:TETO_DO_NOME_NA_JANELA - len(sufixo)].rstrip() + sufixo
+
+
 def controles_calados(dados: Path | None) -> frozenset[str]:
     """Os controles que a janela desmarcou, pelo ``id``; um controle nasce sentindo."""
     if dados is None:

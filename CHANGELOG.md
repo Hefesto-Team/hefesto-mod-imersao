@@ -2,6 +2,10 @@
 
 ## Na próxima versão
 
+- A janela diz a conexão de cada controle e o efeito que tocou: o cartão de cada controle leva «· USB» ou «· BT»
+  depois da cor (o transporte vem da `controles.lista` da porta, cabo e rádio na mesma mesa), e cada escrita leva o
+  nome do efeito (`efeito`, o rótulo que a receita dá a ele) para a faixa do alto dizer «Susto» e não só «Vibração
+  fina». O Hefesto de antes ignora o campo: a janela segue dizendo o canal.
 - A troca de receita solta o que a nova não lê: do universal para uma receita sem microfone nem movimento, a
   extensão desassina os dois, e a captura do microfone deixa de ficar aberta para nada; quando o universal volta,
   assina de novo. Antes só saía o tópico cuja chave a janela desligava. O que a receita lê, a conexão e o

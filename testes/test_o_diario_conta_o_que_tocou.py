@@ -202,7 +202,7 @@ def test_a_cor_que_a_porta_le_depois_da_conexao_chega_ao_diario_e_ao_cartao(
     porta.controles = MESA_MISTA[:1]
     asyncio.run(extensao.rever_os_controles())
     assert _nomes(extensao, porta, capsys) == ["Cosmic Red"]
-    assert [a["nome"] for a in extensao.aparelhos()] == ["Cosmic Red"]
+    assert [a["nome"] for a in extensao.aparelhos()] == ["Cosmic Red · USB"]
 
 
 def test_com_toda_cor_conhecida_a_lista_so_se_pede_de_novo_no_minuto(
@@ -228,7 +228,8 @@ def test_na_mesa_mista_o_controle_sem_cor_fica_pelo_jogador_e_os_outros_pela_cor
     asyncio.run(extensao.rever_os_controles())
     assert porta.listas == antes + 1
     assert _nomes(extensao, porta, capsys) == ["Cosmic Red", "Jogador 2", "White"]
-    assert [a["nome"] for a in extensao.aparelhos()] == ["Cosmic Red", "Jogador 2", "White"]
+    assert [a["nome"] for a in extensao.aparelhos()] == [
+        "Cosmic Red · USB", "Jogador 2 · BT", "White · USB"]
 
 
 @pytest.fixture
