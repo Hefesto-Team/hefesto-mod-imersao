@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import http.client
 import json
 import threading
 import time
@@ -421,6 +422,38 @@ def test_a_falha_do_indice_da_espera_crescente_e_o_indice_que_vem_zera_a_espera(
     assert tentar() == "erro:1"
     agora[0] += RECUOS_S[0]
     assert tentar() == "erro:1"
+
+
+@pytest.mark.parametrize("queda", [http.client.IncompleteRead(b"{"), http.client.LineTooLong("cabeçalho"),
+                                   http.client.BadStatusLine("")])
+def test_a_resposta_cortada_no_meio_e_falha_da_rede_e_nao_derruba_a_extensao(
+        tmp_path: Path, queda: Exception) -> None:
+    """A resposta que a rede corta no meio levanta ``http.client.HTTPException``, que não é
+    ``OSError``: ela começa o recuo como as outras falhas, e a busca de fundo não cai (a tarefa
+    que cai encerra a extensão, e a rede ruim a relançaria em laço)."""
+    pedidos: list[str] = []
+
+    def baixar(endereco: str, teto: int) -> bytes:
+        pedidos.append(endereco)
+        raise queda
+
+    aqui = Comunidade(tmp_path, baixar, PUBLICA, lambda: 1e9)
+    resultado = aqui.procurar(JOGO)
+    assert resultado["tipo"] == "erro"
+    assert aqui.procurar(JOGO) == {"tipo": "procurado", "achou": False} and len(pedidos) == 1
+    caidas: list[str] = []
+
+    async def corpo() -> None:
+        extensao = servidor.Extensao(_Porta(), servidor.carregar_o_universal(),  # type: ignore[arg-type]
+                                     None, tmp_path, Comunidade(tmp_path, baixar, PUBLICA,
+                                                                lambda: 1e9))
+        extensao.ao_cair = lambda nome, _erro: caidas.append(nome)
+        await extensao.ao_evento(_evento("perfil.jogo", {"jogo": JOGO, "memoria": False}))
+        assert extensao.procurando is not None
+        assert (await asyncio.wait_for(extensao.procurando, 5))["tipo"] == "erro"
+
+    asyncio.run(corpo())
+    assert caidas == []
 
 
 def test_tres_jogos_seguidos_com_o_servidor_fora_fazem_um_pedido_e_uma_linha_no_diario(

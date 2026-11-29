@@ -21,6 +21,7 @@ from __future__ import annotations
 import base64
 import contextlib
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -395,7 +396,7 @@ class Comunidade:
             resultado = self._procurar(chave, agora)
         except (AssinaturaRecusada, ReceitaDaComunidadeRecusada) as exc:
             resultado = {"tipo": "recusado", "frase": str(exc)}
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, http.client.HTTPException) as exc:
             resultado = {"tipo": "erro", "frase": "as receitas da comunidade não vieram",
                          "detalhe": str(exc)}
         if resultado["tipo"] == "procurado":
