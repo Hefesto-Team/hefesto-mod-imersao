@@ -170,7 +170,7 @@ def test_quem_nunca_mexeu_no_volume_tem_o_som_inteiro_e_o_som_baixinho_a_25(tmp_
         c["uniq"]: {"fonte": "jogo", "volume": 0.25} for c in MESA_MISTA}
 
 
-def test_mexer_no_volume_do_cartao_muda_o_som_dos_efeitos_e_nao_o_som_baixinho(
+def test_mexer_no_volume_do_cartao_muda_o_som_dos_efeitos_e_o_baixinho_so_desce(
         tmp_path: Path) -> None:
     porta = PortaDaMesa(MESA_MISTA)
     extensao = _extensao(porta, tmp_path, [("volume", "jogador-1", "50")])

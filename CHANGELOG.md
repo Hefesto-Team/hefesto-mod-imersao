@@ -2,10 +2,10 @@
 
 ## Na próxima versão
 
-- O universal liga o Som baixinho: só o som do jogo no alto-falante de cada controle que sente, no nível
-  próprio dele (25 %, o primeiro degrau), pelo `alto_falante.ligar` da porta (a permissão `escrever:alto_falante` é nova: a extensão pede o
-  «sim» de novo ao atualizar). O Volume do cartão segue nascendo em 100 % e só vale para os efeitos de som da
-  extensão; o Som baixinho não depende dele. O controle calado, o canal «Alto-falante» desligado e a
+- O universal liga o Som baixinho: só o som do jogo no alto-falante de cada controle que sente, no menor entre o
+  nível próprio dele (25 %, o primeiro degrau) e o Volume do cartão, pelo `alto_falante.ligar` da porta (a permissão `escrever:alto_falante` é nova: a extensão pede o
+  «sim» de novo ao atualizar). O Volume do cartão segue nascendo em 100 % e vale para os efeitos de som da
+  extensão; o Som baixinho nunca passa dele, e o Volume em 0 % o cala. O controle calado, o canal «Alto-falante» desligado e a
   receita do jogo no lugar do universal soltam o pedido.
 - A janela diz a conexão de cada controle e o efeito que tocou: o cartão de cada controle leva «· USB» ou «· BT»
   depois da cor (o transporte vem da `controles.lista` da porta, cabo e rádio na mesma mesa), e cada escrita leva o

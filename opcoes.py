@@ -154,13 +154,14 @@ def pedido_do_corpo(opcoes: dict[str, Any], forca_do_controle: float = 1.0,
     return pedido
 
 
-def pedido_do_alto_falante(opcoes: dict[str, Any]) -> dict[str, Any]:
+def pedido_do_alto_falante(opcoes: dict[str, Any], volume_do_controle: float = 1.0) -> dict[str, Any]:
     """O ``alto_falante.ligar`` de um controle, sem o ``uniq`` e o prazo: o Som baixinho, a fonte
-    «só o jogo» no nível próprio dele (:data:`NIVEL_DO_SOM_BAIXINHO`), que não é o Volume do cartão.
-    Com o canal do alto-falante desligado, nada."""
-    if CANAIS["canal_som"] in canais_calados(opcoes):
+    «só o jogo» no menor entre o nível próprio (:data:`NIVEL_DO_SOM_BAIXINHO`) e o Volume do cartão.
+    Com o Volume em zero, ou com o canal do alto-falante desligado, nada."""
+    volume = round(min(NIVEL_DO_SOM_BAIXINHO / 100, max(0.0, volume_do_controle)), 3)
+    if volume <= 0 or CANAIS["canal_som"] in canais_calados(opcoes):
         return {}
-    return {"fonte": FONTE_DO_SOM_BAIXINHO, "volume": NIVEL_DO_SOM_BAIXINHO / 100}
+    return {"fonte": FONTE_DO_SOM_BAIXINHO, "volume": volume}
 
 
 def topicos_calados(opcoes: dict[str, Any]) -> frozenset[str]:

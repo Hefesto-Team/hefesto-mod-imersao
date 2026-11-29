@@ -1,6 +1,6 @@
 """O Modo imersão universal: em «Sempre o universal», a faixa do alto diz que o jogo aberto tem
 ajuste próprio, para quem escolheu o universal saber o que deixou de fora; e o universal liga o Som
-baixinho, só o som do jogo no alto-falante de cada controle, no nível próprio dele.
+baixinho, só o som do jogo no alto-falante de cada controle, no menor entre o nível próprio dele e o Volume do cartão.
 
 Com o «Ajuste» em «Sempre o universal» e uma receita do jogo aberto em qualquer origem, a faixa
 ganha a linha «Ajuste do jogo» com o nome dela; em «Automático», sem receita do jogo ou sem jogo
@@ -189,7 +189,7 @@ def _com_o_universal(pasta: Path, opcoes: dict[str, Any] | None = None,
 
 
 @pytest.mark.parametrize("controles", [1, 2, 3, 4])
-def test_o_universal_pede_o_som_baixinho_de_cada_controle_no_nivel_proprio(
+def test_o_universal_pede_o_som_baixinho_de_cada_controle_no_menor_entre_o_nivel_e_o_volume(
         tmp_path: Path, controles: int) -> None:
     extensao = _com_o_universal(tmp_path, controles=controles)
     assert extensao.receita.universal
@@ -197,7 +197,19 @@ def test_o_universal_pede_o_som_baixinho_de_cada_controle_no_nivel_proprio(
         u: BAIXINHO for u in UNIQS[:controles]}
     extensao.niveis = ajustes.ajustar_o_nivel(extensao.niveis, "volume", "jogador-1", "75")
     extensao.niveis = ajustes.ajustar_o_nivel(extensao.niveis, "volume", "jogador-2", "0")
-    assert extensao.pedidos_do_alto_falante() == {u: BAIXINHO for u in UNIQS[:controles]}
+    pedidos = extensao.pedidos_do_alto_falante()
+    assert pedidos[UNIQS[0]] == BAIXINHO
+    assert UNIQS[1] not in pedidos, "Volume em zero cala o baixinho"
+
+
+def test_o_baixinho_toca_no_menor_entre_o_nivel_proprio_e_o_volume_do_cartao(
+        tmp_path: Path) -> None:
+    extensao = _com_o_universal(tmp_path, controles=1)
+    for volume, esperado in ("100", 0.25), ("50", 0.25), ("25", 0.25), ("0", None):
+        extensao.niveis = ajustes.ajustar_o_nivel(extensao.niveis, "volume", "jogador-1", volume)
+        pedido = extensao.pedidos_do_alto_falante().get(UNIQS[0])
+        assert (pedido or {}).get("volume") == esperado
+    assert ajustes.pedido_do_alto_falante({}, 0.1)["volume"] == 0.1
 
 
 def test_o_volume_do_cartao_nasce_em_cem_como_a_forca() -> None:

@@ -153,8 +153,8 @@ Nativo e no Steam Input a porta recusa, e a linha do minuto conta a recusa.
 
 Com o universal valendo (o «Ajuste» em «Sempre o universal», ou em «Automático» no jogo que não tem
 receita), a extensão liga também o **Som baixinho**: só o som do jogo no alto-falante de cada controle
-que sente, no nível próprio dele (25 %, o primeiro degrau, que não é o Volume do cartão), pelo `alto_falante.ligar` da porta (permissão
-`escrever:alto_falante`), com o mesmo prazo de 5 s e a mesma renovação. O controle
+que sente, no menor entre o nível próprio dele (25 %, o primeiro degrau) e o Volume do cartão, pelo `alto_falante.ligar` da porta (permissão
+`escrever:alto_falante`), com o mesmo prazo de 5 s e a mesma renovação. O Volume em 0 %, o controle
 calado, o canal «Alto-falante» desligado e a receita do jogo no lugar do universal soltam o pedido. A
 porta que cede (o controle sem endpoint de som, o Modo Nativo) diz o motivo, e a linha do minuto o conta.
 
