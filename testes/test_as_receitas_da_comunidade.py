@@ -68,7 +68,7 @@ class Repositorio:
     """O repositório de mentira: o que ``baixar`` serve e os endereços pedidos."""
 
     def __init__(self, receitas: dict[str, dict[str, Any]], semente: bytes = SEMENTE,
-                 anticheat: tuple[str, ...] = ()) -> None:
+                 assinado_em: str = "2026-11-29T10:00:00Z") -> None:
         self.arquivos: dict[str, bytes] = {}
         itens = []
         for arquivo, receita in receitas.items():
@@ -77,12 +77,11 @@ class Repositorio:
             chave = receita["jogo"]["chave"]
             itens.append({"chave": chave, "arquivo": arquivo, "tamanho": len(bruto),
                           "sha256": hashlib.sha256(bruto).hexdigest(),
-                          "memoria": receita["jogo"].get("leitura_de_memoria") == "pede",  # (noqa-acento)
-                          "anticheat": chave in anticheat})
+                          "memoria": receita["jogo"].get("leitura_de_memoria") == "pede"})  # (noqa-acento)
         indice = json.dumps({"formato": 1, "receitas": itens}).encode("utf-8")
         self.arquivos["indice.json"] = indice
         self.arquivos["indice.json.minisig"] = assinar_minisign(
-            semente, IDENT, indice, "indice de provas").encode("utf-8")
+            semente, IDENT, indice, f"indice {assinado_em}").encode("utf-8")
         self.pedidos: list[str] = []
 
     def baixar(self, endereco: str, teto: int) -> bytes:
@@ -165,10 +164,64 @@ def test_a_entrada_do_indice_com_quebra_de_linha_no_fim_nao_vale(
     bruto = json.dumps(indice).encode("utf-8")
     repositorio.arquivos["indice.json"] = bruto
     repositorio.arquivos["indice.json.minisig"] = assinar_minisign(
-        SEMENTE, IDENT, bruto, "indice de provas").encode("utf-8")
+        SEMENTE, IDENT, bruto, "indice 2026-11-29T10:00:00Z").encode("utf-8")
     resultado = _comunidade(tmp_path, repositorio).procurar(JOGO, agora=True)
     assert resultado["achou"] is False
     assert repositorio.pedidos == ["indice.json", "indice.json.minisig"]
+
+
+ANTES = "2026-11-29T10:00:00Z"
+DEPOIS = "2026-11-30T10:00:00Z"
+
+
+def test_o_indice_velho_com_assinatura_boa_recusa_e_a_receita_retirada_nao_volta(
+        tmp_path: Path) -> None:
+    velho = Repositorio({ARQUIVO: _receita()}, assinado_em=ANTES)
+    novo = Repositorio({}, assinado_em=DEPOIS)
+    assert _comunidade(tmp_path, velho).procurar(JOGO, agora=True)["achou"] is True
+    arquivo = tmp_path / "comunidade" / f"{JOGO}.json"
+    assert arquivo.is_file()
+    assert _comunidade(tmp_path, novo).procurar(JOGO, agora=True)["achou"] is False
+    assert not arquivo.exists()
+    pedidos = len(velho.pedidos)
+    resultado = _comunidade(tmp_path, velho).procurar(JOGO, agora=True)
+    assert resultado["tipo"] == "recusado" and "mais velho" in resultado["frase"]
+    assert velho.pedidos[pedidos:] == ["indice.json", "indice.json.minisig"]
+    assert not arquivo.exists()
+    guardado = _comunidade(tmp_path, novo).indice_conferido()
+    assert guardado is not None and guardado.data.isoformat().startswith("2026-11-30T10:00:00")
+    assert _comunidade(tmp_path, novo).entradas() == []
+
+
+def test_o_indice_da_mesma_data_e_o_mais_novo_entram(tmp_path: Path) -> None:
+    primeiro = Repositorio({ARQUIVO: _receita()}, assinado_em=ANTES)
+    mesmo = Repositorio({ARQUIVO: _receita()}, assinado_em=ANTES)
+    mais_novo = Repositorio({ARQUIVO: _receita()}, assinado_em=DEPOIS)
+    for repositorio in (primeiro, mesmo, mais_novo):
+        assert _comunidade(tmp_path, repositorio).procurar(JOGO, agora=True)["tipo"] == "procurado"
+
+
+@pytest.mark.parametrize("confianca", [
+    "ontem", "2026-11-29T10:00:00Z", "indice 2026-11-29", "indice 2026-13-45T10:00:00Z",
+    "indice 2026-11-29T10:00:00+00:00"])
+def test_o_indice_sem_a_data_na_forma_esperada_recusa_e_nada_se_grava(
+        tmp_path: Path, confianca: str) -> None:
+    repositorio = Repositorio({ARQUIVO: _receita()})
+    repositorio.arquivos["indice.json.minisig"] = assinar_minisign(
+        SEMENTE, IDENT, repositorio.arquivos["indice.json"], confianca).encode("utf-8")
+    resultado = _comunidade(tmp_path, repositorio).procurar(JOGO, agora=True)
+    assert resultado["tipo"] == "recusado" and "data" in resultado["frase"]
+    assert not (tmp_path / "indice-da-comunidade").exists()
+    assert not (tmp_path / "comunidade").exists()
+
+
+def test_o_indice_guardado_ilegivel_nao_conta_para_a_comparacao(tmp_path: Path) -> None:
+    novo = Repositorio({ARQUIVO: _receita()}, assinado_em=DEPOIS)
+    aqui = _comunidade(tmp_path, novo)
+    aqui.procurar(JOGO, agora=True)
+    (aqui.pasta_do_indice / "indice.json").write_bytes(b"{")
+    velho = Repositorio({ARQUIVO: _receita()}, assinado_em=ANTES)
+    assert _comunidade(tmp_path, velho).procurar(JOGO, agora=True)["tipo"] == "procurado"
 
 
 def test_o_indice_com_a_assinatura_errada_recusa_e_nada_se_baixa(tmp_path: Path) -> None:
@@ -183,7 +236,7 @@ def test_o_indice_com_a_assinatura_errada_recusa_e_nada_se_baixa(tmp_path: Path)
 def test_o_indice_trocado_depois_de_assinado_recusa(tmp_path: Path) -> None:
     repositorio = Repositorio({ARQUIVO: _receita()})
     repositorio.arquivos["indice.json"] = repositorio.arquivos["indice.json"].replace(
-        b'"anticheat": false', b'"anticheat": true')
+        b'"memoria": false', b'"memoria": true')
     assert _comunidade(tmp_path, repositorio).procurar(JOGO, agora=True)["tipo"] == "recusado"
     assert ARQUIVO not in repositorio.pedidos
 
@@ -204,7 +257,7 @@ def test_a_receita_que_esconde_a_memoria_do_indice_recusa(tmp_path: Path) -> Non
     bruto = json.dumps(indice).encode()
     repositorio.arquivos["indice.json"] = bruto
     repositorio.arquivos["indice.json.minisig"] = assinar_minisign(
-        SEMENTE, IDENT, bruto, "x").encode()
+        SEMENTE, IDENT, bruto, "indice 2026-11-29T10:00:00Z").encode()
     resultado = _comunidade(tmp_path, repositorio).procurar(JOGO, agora=True)
     assert resultado["tipo"] == "recusado" and "memória" in resultado["frase"]
 
@@ -238,7 +291,7 @@ def test_o_indice_guardado_se_confere_de_novo_a_cada_leitura(tmp_path: Path) -> 
 
 
 def test_a_receita_que_le_a_memoria_nao_traz_chave_propria(tmp_path: Path) -> None:
-    repositorio = Repositorio({ARQUIVO: _receita(memoria=True)}, anticheat=(JOGO,))
+    repositorio = Repositorio({ARQUIVO: _receita(memoria=True)})
     aqui = _comunidade(tmp_path, repositorio)
     resultado = aqui.procurar(JOGO, agora=True)
     assert resultado["memoria"] is True
@@ -264,7 +317,7 @@ def _evento(topico: str, dados: dict[str, Any]) -> dict[str, Any]:
 def test_o_jogo_que_abre_traz_a_receita_e_a_memoria_so_chega_ao_motor_com_a_chave_do_hefesto(
         tmp_path: Path) -> None:
     porta = _Porta()
-    repositorio = Repositorio({ARQUIVO: _receita(memoria=True)}, anticheat=(JOGO,))
+    repositorio = Repositorio({ARQUIVO: _receita(memoria=True)})
 
     async def corpo() -> tuple[list[str], list[Any], list[dict[str, Any]]]:
         biblioteca = Biblioteca(RAIZ / "receitas" / "estudadas", tmp_path,

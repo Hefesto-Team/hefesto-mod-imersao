@@ -2,6 +2,11 @@
 
 ## Na próxima versão
 
+- O índice das receitas da comunidade traz a data em que foi assinado, e a extensão recusa o índice sem ela ou
+  mais velho que o guardado: a assinatura velha, que segue boa, já não traz de volta a receita que o índice novo
+  retirou. O campo `anticheat` sai do índice e da extensão: o aviso é um só, o do Hefesto na chave «Memória
+  neste jogo». O CI do repositório das receitas passa a assinar só num job do ramo principal, com a extensão
+  baixada num commit fixo, e o validador recusa todo arquivo fora de `steam/` e dos conhecidos.
 - A busca das receitas da comunidade recua quando falha: depois de uma falha, no índice ou na receita do jogo,
   espera 1 h, depois 6 h e por fim um dia sem ir à rede, com uma linha no diário por espera, e a busca que dá
   certo zera a espera. Em «Sempre o universal» a extensão não busca nem diz à rede qual jogo está aberto. O jogo

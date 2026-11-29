@@ -7,8 +7,11 @@ comentário de confiança assinado junto). A :class:`Comunidade` baixa o índice
 no «Procurar receitas»; depois de uma busca que falha espera 1 h, 6 h e um dia, e a que dá certo
 zera a espera), confere a assinatura com a :data:`CHAVE_PUBLICA` que vem na extensão, e só depois
 baixa a receita do jogo aberto, que tem de bater com o tamanho e a soma SHA-256 do
-índice e passar de novo pelo validador. A receita que lê a memória espera a chave «Memória neste
-jogo» do Hefesto, a mesma das outras receitas, com o aviso de anticheat dele.
+índice e passar de novo pelo validador. O índice traz no comentário de confiança assinado a data
+em que foi assinado, e o que vem mais velho que o guardado recusa: a assinatura velha, que segue
+boa, não traz de volta a receita que o índice novo retirou. A receita que lê a memória espera a
+chave «Memória neste jogo» do Hefesto, a mesma das outras receitas, com o aviso de anticheat dele:
+a extensão não guarda lista de anticheat.
 
 A conferência do Ed25519 é a da RFC 8032, em Python puro (só ``hashlib``), e o ``assinar`` é o do
 fecho do repositório.
@@ -25,6 +28,7 @@ import time
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +47,7 @@ UM_DIA_S = 24 * UMA_HORA_S
 RECUOS_S = (UMA_HORA_S, 6 * UMA_HORA_S, UM_DIA_S)
 CAMINHO_DA_RECEITA = re.compile(r"steam/(steam_app_[0-9]{1,12})/([a-z0-9][a-z0-9-]{0,47})\.json")
 SHA256 = re.compile(r"[0-9a-f]{64}")
+CONFIANCA_DO_INDICE = re.compile(r"indice ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})Z")
 
 _P = 2**255 - 19
 _L = 2**252 + 27742317777372353535851937790883648493
@@ -214,7 +219,7 @@ def conferir_minisign(mensagem: bytes, minisig: bytes, chave_publica: str) -> st
 
 @dataclass(frozen=True)
 class Entrada:
-    """Uma receita do índice: onde mora, a soma, se lê a memória e se o jogo tem anticheat."""
+    """Uma receita do índice: onde mora, a soma e se lê a memória."""
 
     chave: str
     nome: str
@@ -222,12 +227,28 @@ class Entrada:
     sha256: str
     tamanho: int
     memoria: bool
-    anticheat: bool
 
 
-def ler_o_indice(bruto: bytes, minisig: bytes, chave_publica: str = CHAVE_PUBLICA) -> list[Entrada]:
-    """As entradas do índice, só depois de a assinatura fechar."""
-    conferir_minisign(bruto, minisig, chave_publica)
+class Indice(list[Entrada]):
+    """As entradas do índice e ``data``, o instante em que o repositório o assinou (UTC)."""
+
+    data: datetime
+
+
+def _data_assinada(confianca: str) -> datetime:
+    achado = CONFIANCA_DO_INDICE.fullmatch(confianca)
+    if achado is None:
+        raise AssinaturaRecusada("o índice assinado não traz a data da assinatura")
+    try:
+        return datetime.strptime(achado.group(1), "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+    except ValueError as exc:
+        raise AssinaturaRecusada("o índice assinado não traz a data da assinatura") from exc
+
+
+def ler_o_indice(bruto: bytes, minisig: bytes, chave_publica: str = CHAVE_PUBLICA) -> Indice:
+    """As entradas do índice com a data assinada, só depois de a assinatura fechar; o índice sem
+    data na forma ``indice AAAA-MM-DDTHH:MM:SSZ`` no comentário de confiança recusa."""
+    data = _data_assinada(conferir_minisign(bruto, minisig, chave_publica))
     try:
         dados = json.loads(bruto)
         itens = dados["receitas"] if dados.get("formato") == 1 else None
@@ -235,7 +256,8 @@ def ler_o_indice(bruto: bytes, minisig: bytes, chave_publica: str = CHAVE_PUBLIC
         raise AssinaturaRecusada("o índice assinado não está no formato") from exc
     if not isinstance(itens, list):
         raise AssinaturaRecusada("o índice assinado não está no formato")
-    entradas: list[Entrada] = []
+    entradas = Indice()
+    entradas.data = data
     for item in itens:
         with contextlib.suppress(KeyError, TypeError, ValueError):
             achado = CAMINHO_DA_RECEITA.fullmatch(item["arquivo"])
@@ -243,8 +265,7 @@ def ler_o_indice(bruto: bytes, minisig: bytes, chave_publica: str = CHAVE_PUBLIC
                     and isinstance(item["tamanho"], int) and 0 < item["tamanho"] <= TAMANHO_MAXIMO):
                 entradas.append(Entrada(item["chave"], achado.group(2), item["arquivo"],
                                         item["sha256"], item["tamanho"],
-                                        item.get("memoria") is True,
-                                        item.get("anticheat") is True))
+                                        item.get("memoria") is True))
     return entradas
 
 
@@ -306,7 +327,7 @@ class Comunidade:
             return True
         return self._relogio() - marca >= UM_DIA_S
 
-    def indice_conferido(self) -> list[Entrada] | None:
+    def indice_conferido(self) -> Indice | None:
         """O índice guardado, conferido de novo; ``None`` quando falta ou não fecha."""
         with contextlib.suppress(OSError, AssinaturaRecusada):
             return ler_o_indice((self.pasta_do_indice / ARQUIVO_DO_INDICE).read_bytes(),
@@ -318,11 +339,15 @@ class Comunidade:
         """O índice guardado e conferido; vazio quando falta ou não fecha."""
         return self.indice_conferido() or []
 
-    def atualizar_o_indice(self) -> list[Entrada]:
-        """Baixa o índice e a assinatura; só grava o que fecha com a chave pública."""
+    def atualizar_o_indice(self) -> Indice:
+        """Baixa o índice e a assinatura; só grava o que fecha com a chave pública e não é mais
+        velho que o guardado (a assinatura velha, com a assinatura boa, não volta a valer)."""
         bruto = self.baixar(ENDERECO + ARQUIVO_DO_INDICE, TETO_DO_INDICE)
         minisig = self.baixar(ENDERECO + ARQUIVO_DA_ASSINATURA, TETO_DA_ASSINATURA)
         entradas = ler_o_indice(bruto, minisig, self.chave_publica)
+        guardado = self.indice_conferido()
+        if guardado is not None and entradas.data < guardado.data:
+            raise AssinaturaRecusada("o índice baixado é mais velho que o guardado")
         _gravar(self.pasta_do_indice / ARQUIVO_DA_ASSINATURA, minisig)
         _gravar(self.pasta_do_indice / ARQUIVO_DO_INDICE, bruto)
         return entradas
@@ -381,7 +406,7 @@ class Comunidade:
         return resultado
 
     def _procurar(self, chave: str | None, agora: bool) -> dict[str, Any]:
-        entradas = self.indice_conferido()
+        entradas: list[Entrada] | None = self.indice_conferido()
         if agora or entradas is None or self.vencido():
             entradas = self.atualizar_o_indice()
         if chave is None or not CHAVE_DE_JOGO.fullmatch(chave):
