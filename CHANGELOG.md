@@ -2,6 +2,9 @@
 
 ## Na próxima versão
 
+- Com o «Ajuste» em «Sempre o universal», a faixa do alto da janela ganha a linha «Ajuste do jogo» com o nome da
+  receita que o jogo aberto tem (a de quem joga, a estudada ou a da comunidade): quem escolheu o universal vê o que
+  deixou de fora, e trocar para «Automático» a faz valer. Sem receita do jogo, ou em «Automático», a linha não aparece.
 - O índice das receitas da comunidade traz a data em que foi assinado, e a extensão recusa o índice sem ela ou
   mais velho que o guardado: a assinatura velha, que segue boa, já não traz de volta a receita que o índice novo
   retirou. O campo `anticheat` sai do índice e da extensão: o aviso é um só, o do Hefesto na chave «Memória

@@ -527,6 +527,7 @@ class Extensao:
         self.testes: list[Teste] = []
         self.respondendo: set[asyncio.Task[None]] = set()
         self.em_cena = False
+        self.do_jogo: Escolhida | None = None
         self.nome_do_jogo: str | None = None
         self.recusado_em: dict[str, tuple[str, float]] = {}
         self.tocou_em: dict[str, float] = {}
@@ -764,6 +765,8 @@ class Extensao:
         if self.preset is not None and self.receita.universal:
             linhas.append({"rotulo": "Estilo", "valor": self.preset})
         linhas.append({"rotulo": "Ajuste", "valor": self.escolhida.rotulo})
+        if self.do_jogo is not None:
+            linhas.append({"rotulo": "Ajuste do jogo", "valor": self.do_jogo.nome[:TETO_DO_VALOR]})
         sentem = self._sentem()
         if sentem:
             linhas.append({"rotulo": "Sentem", "valor": lista_curta([n for n, _u in sentem])})
@@ -854,6 +857,8 @@ class Extensao:
         """A receita do jogo de agora; quando muda, o motor a troca no tique seguinte."""
         if self.biblioteca is None:
             return
+        self.do_jogo = (self.biblioteca.do_jogo(self.jogo)
+                        if self.escolha == UNIVERSAL_SEMPRE else None)
         nova = self.biblioteca.para(self.jogo, self.escolha)
         if nova.marca == self.escolhida.marca and nova.receita.dados == self.receita.dados:
             return

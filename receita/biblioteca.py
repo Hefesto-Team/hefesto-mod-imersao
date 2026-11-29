@@ -20,7 +20,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from receita.formato import Receita, ReceitaRecusada, ler_receita
+from receita.formato import CHAVE_DE_JOGO, Receita, ReceitaRecusada, ler_receita
 
 PASTA_DE_QUEM_JOGA = "receitas"
 PASTA_DA_COMUNIDADE = "comunidade"
@@ -48,6 +48,14 @@ class Escolhida:
     @property
     def rotulo(self) -> str:
         return ROTULOS[self.origem]
+
+    @property
+    def nome(self) -> str:
+        """O nome do arquivo sem o ``.json``; o da comunidade, que se chama pela chave do jogo,
+        fica com o rótulo da origem."""
+        if self.arquivo is None or CHAVE_DE_JOGO.fullmatch(self.arquivo.stem):
+            return self.rotulo
+        return self.arquivo.stem
 
     @property
     def marca(self) -> tuple[str, str | None]:
@@ -95,20 +103,33 @@ class Biblioteca:
             if receita is not None:
                 yield arquivo, receita
 
+    def _achar(self, chave: str | None) -> tuple[Escolhida | None, Escolhida | None]:
+        """A receita do jogo ``chave`` pela precedência das origens e a geral de quem joga (a que
+        não diz o jogo), as duas sem olhar a escolha do «Ajuste»."""
+        pastas = self.pastas()
+        vivos = {arquivo for arquivos in pastas.values() for arquivo in arquivos}
+        self._guardadas = {k: v for k, v in self._guardadas.items() if k in vivos}
+        geral: Escolhida | None = None
+        for origem in ORIGENS:
+            for arquivo, receita in self._lidas(origem, pastas[origem]):
+                dela = receita.dados.get("jogo", {}).get("chave")
+                if chave is not None and dela == chave:
+                    return Escolhida(receita, origem, arquivo), geral
+                if dela is None and origem == "sua" and geral is None:
+                    geral = Escolhida(receita, origem, arquivo)
+        return None, geral
+
+    def do_jogo(self, chave: str | None) -> Escolhida | None:
+        """A receita que o jogo ``chave`` tem em alguma origem, ou ``None`` sem receita própria;
+        o «Sempre o universal» não a tira da vista."""
+        return self._achar(chave)[0]
+
     def para(self, chave: str | None, escolha: str = PELO_JOGO) -> Escolhida:
         """A receita do jogo ``chave`` (``None`` fora de jogo) pela precedência das origens."""
         if escolha != UNIVERSAL_SEMPRE:
-            pastas = self.pastas()
-            vivos = {arquivo for arquivos in pastas.values() for arquivo in arquivos}
-            self._guardadas = {k: v for k, v in self._guardadas.items() if k in vivos}
-            geral: Escolhida | None = None
-            for origem in ORIGENS:
-                for arquivo, receita in self._lidas(origem, pastas[origem]):
-                    dela = receita.dados.get("jogo", {}).get("chave")
-                    if chave is not None and dela == chave:
-                        return Escolhida(receita, origem, arquivo)
-                    if dela is None and origem == "sua" and geral is None:
-                        geral = Escolhida(receita, origem, arquivo)
+            do_jogo, geral = self._achar(chave)
+            if do_jogo is not None:
+                return do_jogo
             if geral is not None:
                 return geral
         return Escolhida(self._universal(), "universal")

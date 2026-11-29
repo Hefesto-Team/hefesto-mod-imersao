@@ -27,14 +27,15 @@ sentidos  →  derivados  →  estados  →  regras  →  efeitos  →  a porta
   no tique seguinte e devolve ao jogo o canal da receita velha; a faixa do alto da janela diz qual
   vale.
 - As `entradas` da receita são as opções da janela «Configurar»: o motor lê o `opcoes.json` salvo
-  e o arrasto ao vivo. O «Ajuste» em «Sempre o universal» ignora a receita do jogo; em
-  «Automático», vale a do jogo aberto, e o universal quando ele não tem. A escolha da «Receita» de
+  e o arrasto ao vivo. O «Ajuste» em «Sempre o universal» ignora a receita do jogo, e a faixa diz
+  que o jogo aberto a tem na linha «Ajuste do jogo», com o nome dela; em «Automático», vale a do
+  jogo aberto, e o universal quando ele não tem. A escolha da «Receita» de
   antes da 0.5.6 vira a do «Ajuste» de mesmo sentido, e o «O golpe vai para» sai: o golpe vai a
   quem levou.
 - No alto da janela, no lugar da coluna «Agora», a faixa diz se a extensão está tocando (com o nome
   do jogo), calada (com o motivo: a Intensidade em zero, nenhum controle que sente, ou a porta que
   recusa cada um deles, na frase dela) ou esperando um jogo, e, nas linhas, o estilo, o ajuste que
-  vale, quem sente, quem não recebe nada, a tensão da cena em palavras (Calma, Atenta, Tensa,
+  vale (e o do jogo, quando o universal o deixa de fora), quem sente, quem não recebe nada, a tensão da cena em palavras (Calma, Atenta, Tensa,
   Pânico, só no Terror), a memória que espera a chave e a tela; o Hefesto põe ao lado os últimos
   efeitos que chegaram ao controle, com o canal e há quanto tempo (o `situacao` e as `linhas` do
   estado).
