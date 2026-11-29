@@ -389,12 +389,17 @@ def nome_do_efeito(receita: Receita, efeito: str) -> str:
 
 
 def rotulo_do_efeito(receita: Receita, efeito: str) -> str | None:
-    """O rótulo da entrada de mesmo nome do efeito, que a porta diz à janela com a escrita; o efeito
-    sem rótulo próprio fica sem nome, e a janela diz o canal."""
-    entrada = receita.secao("entradas").get(efeito, {})
-    rotulo = entrada.get("rotulo") if isinstance(entrada, dict) else None
-    if isinstance(rotulo, str) and rotulo.strip() and rotulo.strip().isprintable():
-        return rotulo.strip()[:TETO_DO_EFEITO]
+    """O nome que a porta diz à janela com a escrita: o rótulo da entrada de mesmo nome do efeito,
+    senão o da entrada que escolhe o tipo dele (``$tipo_do_golpe`` dá «Golpe com lado», o nome do
+    cartão que o testa); sem nenhum dos dois, o efeito fica sem nome, e a janela diz o canal."""
+    entradas = receita.secao("entradas")
+    tipo = receita.secao("efeitos").get(efeito, {}).get("tipo")
+    de_tipo = tipo[1:] if isinstance(tipo, str) and tipo.startswith("$") else None
+    for nome in (efeito, de_tipo):
+        entrada = entradas.get(nome, {}) if nome else {}
+        rotulo = entrada.get("rotulo") if isinstance(entrada, dict) else None
+        if isinstance(rotulo, str) and rotulo.strip() and rotulo.strip().isprintable():
+            return rotulo.strip()[:TETO_DO_EFEITO]
     return None
 
 

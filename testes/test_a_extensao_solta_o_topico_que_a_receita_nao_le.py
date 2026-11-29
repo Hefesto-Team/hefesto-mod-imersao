@@ -119,7 +119,7 @@ def test_a_chave_da_janela_continua_soltando_o_topico_e_a_receita_nova_nao_o_dev
     asyncio.run(corpo())
 
 
-def test_a_tela_que_ela_pediu_para_ver_fica_assinada_na_troca_da_receita(tmp_path: Path) -> None:
+def test_a_tela_que_se_pediu_para_ver_fica_assinada_na_troca_da_receita(tmp_path: Path) -> None:
     extensao, porta = _extensao(tmp_path)
 
     async def corpo() -> None:

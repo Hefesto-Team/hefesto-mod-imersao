@@ -1,14 +1,14 @@
 """A extensão diz à porta o nome do efeito que toca e o transporte de cada controle na janela.
 
 D-2911-A-FAIXA-ESPERANDO-MOSTRA-O-TESTAR-PELO-NOME: a escrita leva o ``efeito`` com o rótulo que a
-receita deu ao efeito, no luz, no motor, no gatilho, na háptica, no som e nas luzes de jogador, e o
-zero que cala o efeito leva o nome que ele tinha; o efeito sem rótulo vai sem nome (a janela diz o
-canal). O cartão de cada controle diz «· USB» ou «· BT» depois do nome quando a ``controles.lista``
-diz o transporte, de P1 a P4, cabo e rádio na mesma mesa; a faixa «Sentem», o diário e o ``id`` do
-cartão não mudam.
+receita deu ao efeito (ou à entrada que escolhe o tipo dele), no luz, no motor, no gatilho, na
+háptica, no som e nas luzes de jogador, e o zero que cala o efeito leva o nome que ele tinha; o
+efeito sem rótulo vai sem nome (a janela diz o canal). O cartão de cada controle diz «· USB» ou
+«· BT» depois do nome quando a ``controles.lista`` diz o transporte, de P1 a P4, cabo e rádio na
+mesma mesa; a faixa «Sentem», o diário e o ``id`` do cartão não mudam.
 
-MORDIDAS: a saída sem o nome, o zero sem o nome de antes, o rótulo que cai no canal e o cartão sem o
-transporte reprovam cada um a sua régua.
+MORDIDAS: a saída sem o nome, o zero sem o nome de antes, o rótulo que cai no canal, o efeito dos
+motores sem o nome do tipo e o cartão sem o transporte reprovam cada um a sua régua.
 """
 from __future__ import annotations
 
@@ -90,8 +90,27 @@ def test_o_rotulo_do_efeito_e_o_da_entrada_dele_e_o_efeito_sem_rotulo_nao_tem_no
     universal = servidor.carregar_o_universal()
     assert servidor.rotulo_do_efeito(universal, "coracao") == "Coração"
     assert servidor.rotulo_do_efeito(universal, "golpe_com_lado") == "Golpe com lado"
-    assert servidor.rotulo_do_efeito(universal, "motor_esquerdo") is None
+    assert servidor.rotulo_do_efeito(universal, "vermelho") is None
+    assert servidor.rotulo_do_efeito(universal, "luzes_da_esquerda") is None
     assert servidor.rotulo_do_efeito(universal, "nao_existe") is None
+
+
+@pytest.mark.parametrize("receita", ["universal", "minecraft-dungeons-ii"])
+def test_cada_testar_da_aba_efeitos_aparece_na_faixa_pelo_nome_do_cartao(receita: str) -> None:
+    """O desenho escolhido mostra o «Testar» pelo nome: o Golpe com lado toca nos motores, cujo
+    efeito não tem entrada de mesmo nome, e se nomeia pela entrada que escolhe o tipo dele."""
+    arquivo = (RAIZ / "receitas" / "universal.json" if receita == "universal"
+               else RAIZ / "receitas" / "estudadas" / f"{receita}.json")
+    lida = servidor.ler_receita(arquivo.read_bytes())
+    efeitos = lida.secao("efeitos")
+    for acao, tipos in ajustes.TESTES.items():
+        citam = {f"${t}" for t in tipos}
+        tocados = [n for n, e in efeitos.items() if e.get("tipo") in citam]
+        for nome in tocados:
+            assert servidor.rotulo_do_efeito(lida, nome), (acao, nome)
+    assert servidor.rotulo_do_efeito(lida, "motor_esquerdo") == "Golpe com lado"
+    assert servidor.rotulo_do_efeito(lida, "motor_direito") == "Golpe com lado"
+    assert servidor.rotulo_do_efeito(lida, "impacto_no_r2") == "Impacto no R2"
 
 
 class _Porta:
@@ -160,7 +179,8 @@ def test_o_nome_com_o_transporte_cabe_no_teto_do_nome_do_aparelho() -> None:
 def test_a_extensao_da_a_saida_o_nome_dos_efeitos_da_receita_que_vale(tmp_path: Path) -> None:
     extensao, _ = _extensao(tmp_path, QUATRO_CONTROLES)
     assert extensao.saida.nome_do_efeito("coracao") == "Coração"
-    assert extensao.saida.nome_do_efeito("motor_esquerdo") is None
+    assert extensao.saida.nome_do_efeito("motor_esquerdo") == "Golpe com lado"
+    assert extensao.saida.nome_do_efeito("vermelho") is None
     estudada = Biblioteca(RAIZ / "receitas" / "estudadas", tmp_path / "dados",
                           servidor.carregar_o_universal).para(
         json.loads((RAIZ / "receitas" / "estudadas" / "minecraft-dungeons-ii.json"
