@@ -246,6 +246,53 @@ def test_a_tarefa_de_fundo_que_cai_encerra_a_extensao_com_o_traceback_no_diario(
     assert "Traceback" in diario
 
 
+def _evento_que_cria(nome: str) -> dict[str, Any]:
+    if nome == "respondendo":
+        return {"method": "evento", "params": {
+            "topico": "extensao.acao", "nome": "extensao.acao", "uniq": None,
+            "dados": {"mod": "imersao", "acao": "testar_coracao", "alvo": None, "id": "abc"}}}
+    return {"method": "evento", "params": {
+        "topico": "perfil.jogo", "nome": "perfil.trocou", "uniq": None,
+        "dados": {"jogo": "steam_app_1", "em_cena": True, "perfil": "Jogo"}}}
+
+
+@pytest.mark.parametrize(("nome", "metodo"), [("procurando", "procurar"),
+                                              ("respondendo", "responder_o_teste")])
+def test_a_tarefa_que_o_jogo_ou_o_clique_criam_tambem_encerra_a_extensao_quando_cai(
+        nome: str, metodo: str, pasta_curta: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:
+    porta = PortaDeMentira()
+    _subir(pasta_curta, porta, monkeypatch, None)
+
+    async def cair(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError(f"queda forçada em {nome}")
+
+    monkeypatch.setattr(servidor.Extensao, metodo, cair)
+
+    async def correr() -> int:
+        socket = await asyncio.start_unix_server(porta.atender, path=str(pasta_curta / "mods.sock"))
+        extensoes: list[servidor.Extensao] = []
+        processo = asyncio.create_task(servidor.rodar(extensoes.append))
+        try:
+            await ate(lambda: bool(extensoes))
+            extensoes[0].porta.eventos.put_nowait(_evento_que_cria(nome))
+            try:
+                return await asyncio.wait_for(asyncio.shield(processo), 2)
+            except asyncio.TimeoutError:
+                pytest.fail(f"a extensão seguiu viva com a tarefa {nome} caída")
+        finally:
+            for escritor in porta.escritores:
+                escritor.close()
+            socket.close()
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(processo, 5)
+
+    assert asyncio.run(correr()) == 1
+    diario = capsys.readouterr().err
+    assert f"a tarefa {nome} caiu" in diario and f"queda forçada em {nome}" in diario
+    assert "Traceback" in diario
+
+
 def test_a_porta_fechada_com_a_tarefa_ouvir_morta_encerra_o_processo_e_nao_deixa_pedido_preso(
         pasta_curta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     porta = PortaDeMentira()

@@ -249,6 +249,26 @@ class Porta:
         self._escritor.close()
 
 
+def tarefa_de_fundo(nome: str, corpo: Coroutine[Any, Any, Any],
+                    ao_cair: Callable[[str, BaseException], None]) -> asyncio.Task[Any]:
+    """O criador único das tarefas de fundo: a que termina com exceção chama ``ao_cair`` com o
+    nome e o erro, e nenhuma exceção fica guardada na tarefa sem que alguém a veja."""
+    tarefa = asyncio.create_task(corpo, name=nome)
+
+    def terminou(feita: asyncio.Task[Any]) -> None:
+        erro = None if feita.cancelled() else feita.exception()
+        if erro is not None:
+            ao_cair(nome, erro)
+
+    tarefa.add_done_callback(terminou)
+    return tarefa
+
+
+def _cair_no_diario(nome: str, erro: BaseException) -> None:
+    diario(f"a tarefa {nome} caiu:\n" + "".join(
+        traceback.format_exception(type(erro), erro, erro.__traceback__)))
+
+
 def carregar_o_universal(arquivo: Path = ARQUIVO_DO_UNIVERSAL) -> Receita:
     """A receita que vale em todo jogo; sem ela legível, a vazia, e o diário diz por quê."""
     try:
@@ -526,6 +546,7 @@ class Extensao:
         self.saida.pedidos_do_corpo = self.pedidos_do_corpo
         self.testes: list[Teste] = []
         self.respondendo: set[asyncio.Task[None]] = set()
+        self.ao_cair: Callable[[str, BaseException], None] = _cair_no_diario
         self.em_cena = False
         self.do_jogo: Escolhida | None = None
         self.nome_do_jogo: str | None = None
@@ -591,7 +612,8 @@ class Extensao:
         if self.comunidade is None or (not agora and self.escolha == UNIVERSAL_SEMPRE):
             return
         if self.procurando is None or self.procurando.done():
-            self.procurando = asyncio.create_task(self._procurar_ate_o_jogo_de_agora(agora))
+            self.procurando = tarefa_de_fundo(
+                "procurando", self._procurar_ate_o_jogo_de_agora(agora), self.ao_cair)
 
     async def _procurar_ate_o_jogo_de_agora(self, agora: bool) -> dict[str, Any]:
         while True:
@@ -1048,7 +1070,8 @@ class Extensao:
             teste = self.testar(str(dados.get("acao")))  # (noqa-acento)
             if isinstance(para := dados.get("id"), str) and para:
                 self.testes.append(teste)
-                tarefa = asyncio.create_task(self.responder_o_teste(teste, para))
+                tarefa = tarefa_de_fundo("respondendo", self.responder_o_teste(teste, para),
+                                         self.ao_cair)
                 self.respondendo.add(tarefa)
                 tarefa.add_done_callback(self.respondendo.discard)
         elif (topico == "extensao.acao" and isinstance(dados, dict)
@@ -1132,23 +1155,19 @@ async def rodar(ao_nascer: Callable[[Extensao], None] | None = None) -> int:
 
     saida_do_processo = 0
 
+    def cair(nome: str, erro: BaseException) -> None:
+        """A tarefa de fundo que cai deixa o traceback no diário e arma o fim com código de saída
+        1, para o Hefesto relançar a extensão."""
+        nonlocal saida_do_processo
+        diario(f"a tarefa {nome} caiu e a extensão sai:\n" + "".join(
+            traceback.format_exception(type(erro), erro, erro.__traceback__)))
+        saida_do_processo = 1
+        fim.set()
+
+    extensao.ao_cair = cair
+
     def criar(nome: str, corpo: Coroutine[Any, Any, None]) -> asyncio.Task[None]:
-        """Toda tarefa de fundo nasce aqui: a que cai com exceção deixa o traceback no diário e
-        arma o fim com código de saída 1, para o Hefesto relançar a extensão."""
-        tarefa = asyncio.create_task(corpo, name=nome)
-
-        def terminou(feita: asyncio.Task[None]) -> None:
-            nonlocal saida_do_processo
-            erro = None if feita.cancelled() else feita.exception()
-            if erro is None:
-                return
-            diario(f"a tarefa {nome} caiu e a extensão sai:\n" + "".join(
-                traceback.format_exception(type(erro), erro, erro.__traceback__)))
-            saida_do_processo = 1
-            fim.set()
-
-        tarefa.add_done_callback(terminou)
-        return tarefa
+        return tarefa_de_fundo(nome, corpo, cair)
 
     ouvir = criar("ouvir", ouvir_a_porta())
     vigiar = criar("vigiar", vigiar_as_opcoes())
