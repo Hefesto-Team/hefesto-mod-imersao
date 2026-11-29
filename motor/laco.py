@@ -378,7 +378,7 @@ class Motor:
 
     def _alvos(self, regra: dict[str, Any], indice: int) -> tuple[str, ...]:
         para = regra.get("para", "todos")
-        if para == "todos" or (para == "quem_levou" and ajustes.para_todos(self.opcoes)):
+        if para == "todos":
             return tuple(sorted(self.jogadores))
         if para == "quem_levou":
             no = self.receita.expressoes[("regras", indice, "quando")]
@@ -400,7 +400,7 @@ class Motor:
         if ativa.regra == REGRA_DO_TESTE or ativa.fim_ms is not None:
             return ativa.alvos
         regra = self.receita.regras[ativa.regra]
-        if regra.get("para", "todos") == "quem_levou" and not ajustes.para_todos(self.opcoes):
+        if regra.get("para", "todos") == "quem_levou":
             return ativa.alvos
         return self._alvos(regra, ativa.regra)
 
@@ -477,7 +477,7 @@ class Motor:
 
     def _rodar_as_regras(self, t_ms: float) -> None:
         for indice, regra in enumerate(self.receita.regras):
-            if indice in self.regras_de_nivel and not ajustes.para_todos(self.opcoes):
+            if indice in self.regras_de_nivel:
                 self._rodar_a_regra_de_cada_controle(indice, regra, t_ms)
                 continue
             vale = self._avaliar(("regras", indice, "quando")) != 0.0

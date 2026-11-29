@@ -1,16 +1,18 @@
 # hefesto-mod-imersao
 
 O **Modo imersão** do Hefesto, numa extensão: um motor de receitas que lê a cena do jogo pela porta
-das modificações e a leva ao controle, pela vibração, pelos gatilhos adaptativos, pela luz e, quando
-a porta os tiver, pela háptica e pelo alto-falante. Licença GPL-3.0-or-later (`LICENSE`).
+das modificações e a leva ao controle, pela vibração, pelos gatilhos adaptativos, pela luz, pela háptica e
+pelo alto-falante. Licença GPL-3.0-or-later (`LICENSE`).
 
 > **Aviso.** Extensão independente: não é afiliada à Sony nem endossada por ela. Da internet, a
 > extensão só baixa o índice assinado das receitas da comunidade e a receita do jogo aberto (o
 > manifesto declara `rede:internet`), e o pedido diz qual jogo está aberto.
 
-**Estado (0.4.0, 02/11/2026):** o formato da receita, o validador, o motor e o universal que vale
-em todo jogo, com a porta de mentira das provas. A extensão ainda não toca o controle de verdade: o Hefesto de hoje recusa o campo
-`modos_de_aba` do manifesto, e o install espera o Hefesto que o conhece.
+**Estado (0.5.6, 16/11/2026):** em uso desde 16/11. O formato da receita, o validador, o motor, o
+universal que vale em todo jogo e as receitas por jogo tocam o controle pela porta do Hefesto, de um
+a quatro controles; a janela tem as abas Sentir, Efeitos e Controles, e as provas rodam contra uma
+porta de mentira. Pede o Python 3.10 ou mais novo: com um menor, o processo sai com o código 2 e uma
+linha no diário.
 
 ## Como funciona
 
@@ -106,15 +108,15 @@ gramática recusam, sempre com a linha.
 | campo | o que é |
 | --- | --- |
 | `formato`, `motor` | `1` e a faixa do motor (`">=1,<2"`); obrigatórios |
-| `jogo` | `chave`, `janela`, `builds{steam_buildid}`, `leitura_de_memoria` (`nao`, `nunca` ou `pede`) |
+| `jogo` | `chave`, `builds{steam_buildid}` (a faixa de `buildid` em que o endereço da leitura de memória vale), `leitura_de_memoria` (`nao`, `nunca` ou `pede`); a `janela` (títulos da janela do jogo) é reservada: o formato a aceita e nada a lê |
 | `permissoes` | o que a receita lê (`ler:<tópico>`); o sentido que lê sem declarar recusa |
-| `entradas` | `deslizante`, `ligado` ou `cor` da pessoa (`$nome` nas expressões; a cor só na `cor` da luz) |
+| `entradas` | `deslizante`, `ligado`, `cor` ou `escolha` da pessoa (`$nome` nas expressões; a cor só na `cor` da luz; a escolha, no `tipo` de um efeito) |
 | `sentidos` | o que chega da porta: `nivel`, `estado` ou `evento`, com `campo` (o caminho no evento, com o índice da lista: `pedido.1` é o forte do `jogo.vibracao`), `igual`, `escala`, `limiar`; o de `jogo.memoria` traz a `leitura` (`tipo`, `modulo`, `base`, até 7 `saltos`, `hz` de 0,1 a 30) e o nível de `jogo.tela` traz a `regiao` (`x`, `y`, `w`, `h` em fração da tela, `cor` `[r, g, b]` obrigatória e `tolerancia` de 0 a 255); até 64 leituras e 8 regiões |
 | `derivados` | uma expressão, ou um acumulador (`sobe_com`, `passo`, `meia_vida_ms`) |
 | `estados` | `quando`, `histerese`, `minimo_ms` |
 | `efeitos` | `motor`, `gatilho`, `luz`, `haptica` (`coracao`, `susto`, `estalo`; o padrão que não se repete, com `dura_ms`, se estica até ela com a mesma forma), `som` (`susto`, `estalo` ou o `recorte` do estalo do jogo, com `dura_ms` de 50 a 5000 no recorte), `leds` (as luzes de jogador do lado, até 600 ms), `mira` (o `ganho` do giroscópio, de 0,3 a 1, pelo `mira.peso`); `forca`, `volume`, `bpm`, `ganho` e o `dura_ms` da háptica e do som aceitam expressão |
 | `regras` | `quando`, `entao`, `senao`, `prioridade`, `espera_ms` (número ou expressão), `para` (`todos`, `quem_levou` ou `p1`..`p4`) |
-| `confere` | a faixa esperada de um sentido, ou a concordância entre dois |
+| `confere` | reservado: a faixa esperada de um sentido, ou a concordância entre dois; o validador confere a forma e o motor ainda não o roda |
 
 As expressões têm números, nomes, `$entrada`, `+ - * /`, comparações, `e`, `ou`, `nao` e as
 funções `min`, `max`, `abs`, `limita` e `mapeia`. Não há `eval`: a gramática é fechada, com teto de

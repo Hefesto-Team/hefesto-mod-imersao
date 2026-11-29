@@ -2,6 +2,12 @@
 
 ## Na próxima versão
 
+- O README diz o estado de hoje (em uso desde a 0.5.6, de um a quatro controles, o Python 3.10 que pede) e o
+  `pyproject.toml` repete a versão do manifesto, com uma prova que reprova se uma das duas andar sozinha. A
+  tabela do formato marca como reservado o que o motor não lê (`janela`, `confere`) e ganha a entrada `escolha`. O
+  processo confere o Python antes de importar o resto: com um menor que o 3.10, sai com o código 2 e uma linha no
+  diário, em vez de cair no import e a janela mostrar só «Caiu N vezes seguidas». Saem o `agora` da busca das
+  receitas e o `para_todos`, que nada pedia.
 - Com o «Ajuste» em «Sempre o universal», a faixa do alto da janela ganha a linha «Ajuste do jogo» com o nome da
   receita que o jogo aberto tem (a de quem joga, a estudada ou a da comunidade): quem escolheu o universal vê o que
   deixou de fora, e trocar para «Automático» a faz valer. Sem receita do jogo, ou em «Automático», a linha não aparece.

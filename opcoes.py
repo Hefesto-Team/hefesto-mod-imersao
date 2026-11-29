@@ -152,11 +152,6 @@ def pedido_do_corpo(opcoes: dict[str, Any], forca_do_controle: float = 1.0,
     return pedido
 
 
-def para_todos(opcoes: dict[str, Any]) -> bool:
-    """O golpe a todos os controles: só a receita que o pede; a janela não tem mais a escolha."""
-    return False
-
-
 def topicos_calados(opcoes: dict[str, Any]) -> frozenset[str]:
     """Os tópicos dos sentidos que a janela desligou: o que vem deles não chega à receita."""
     return frozenset(t for ident, (topicos, padrao) in SENTIDOS.items()

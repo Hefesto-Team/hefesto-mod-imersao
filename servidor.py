@@ -52,6 +52,12 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+PYTHON_MINIMO = (3, 10)
+if sys.version_info < PYTHON_MINIMO:
+    sys.stderr.write("o Modo imersão pede Python 3.10 ou mais novo; este é "
+                     f"{sys.version_info[0]}.{sys.version_info[1]}\n")
+    raise SystemExit(2)
+
 AQUI = Path(__file__).resolve().parent
 if str(AQUI) not in sys.path:
     sys.path.insert(0, str(AQUI))
@@ -592,11 +598,11 @@ class Extensao:
         self.assinados |= set(topicos)
         self._assinado_com.update(dict.fromkeys(topicos, extra))
 
-    async def procurar(self, agora: bool = False) -> dict[str, Any]:
+    async def procurar(self) -> dict[str, Any]:
         """A receita da comunidade do jogo aberto; a nova vale no tique seguinte."""
         if self.comunidade is None:
             return {"tipo": "erro", "frase": "sem a pasta de dados da extensão"}
-        resultado = await em_fio_solto(self.comunidade.procurar, self.jogo, agora)
+        resultado = await em_fio_solto(self.comunidade.procurar, self.jogo)
         if resultado.get("tipo") != "procurado":
             diario(f"as receitas da comunidade não vieram: "
                    f"{resultado.get('detalhe') or resultado.get('frase')}")
@@ -606,22 +612,21 @@ class Extensao:
             resultado["memoria_ligada"] = self.memoria_vale
         return {**resultado, "origem": self.escolhida.rotulo}
 
-    def procurar_em_fundo(self, agora: bool = False) -> None:
+    def procurar_em_fundo(self) -> None:
         """A busca da receita do jogo de agora, uma por vez: sem ela em «Sempre o universal», e a
         em curso, ao acabar, busca o jogo que abriu enquanto ela rodava."""
-        if self.comunidade is None or (not agora and self.escolha == UNIVERSAL_SEMPRE):
+        if self.comunidade is None or self.escolha == UNIVERSAL_SEMPRE:
             return
         if self.procurando is None or self.procurando.done():
             self.procurando = tarefa_de_fundo(
-                "procurando", self._procurar_ate_o_jogo_de_agora(agora), self.ao_cair)
+                "procurando", self._procurar_ate_o_jogo_de_agora(), self.ao_cair)
 
-    async def _procurar_ate_o_jogo_de_agora(self, agora: bool) -> dict[str, Any]:
+    async def _procurar_ate_o_jogo_de_agora(self) -> dict[str, Any]:
         while True:
             buscado = self.jogo
-            resultado = await self.procurar(agora)
+            resultado = await self.procurar()
             if self.jogo is None or self.jogo == buscado or self.escolha == UNIVERSAL_SEMPRE:
                 return resultado
-            agora = False
 
     def anotar(self, vencedores: dict[Vaga, Pedido]) -> None:
         """O último efeito que começou a tocar, com a hora em que começou."""
