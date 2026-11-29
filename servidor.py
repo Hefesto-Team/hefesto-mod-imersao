@@ -689,15 +689,14 @@ class Extensao:
 
     def pedidos_do_alto_falante(self) -> dict[str, dict[str, Any]]:
         """O ``alto_falante.ligar`` de cada controle conectado que sente, quando vale o universal:
-        o Som baixinho, a fonte «só o jogo» no volume do cartão dele."""
+        o Som baixinho, a fonte «só o jogo» no nível próprio dele, que não é o Volume do cartão."""
         if not self.receita.universal:
             return {}
         pedidos: dict[str, dict[str, Any]] = {}
         for ident, controle in self._por_id():
             if ident in self.calados:
                 continue
-            volume = ajustes.nivel(self.niveis, ajustes.CONTROLE_DO_VOLUME, ident) / 100
-            if pedido := ajustes.pedido_do_alto_falante(self.motor.opcoes, volume):
+            if pedido := ajustes.pedido_do_alto_falante(self.motor.opcoes):
                 pedidos[controle["uniq"]] = pedido
         return pedidos
 

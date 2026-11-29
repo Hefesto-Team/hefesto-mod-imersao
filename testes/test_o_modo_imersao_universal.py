@@ -1,15 +1,15 @@
 """O Modo imersão universal: em «Sempre o universal», a faixa do alto diz que o jogo aberto tem
 ajuste próprio, para quem escolheu o universal saber o que deixou de fora; e o universal liga o Som
-baixinho, só o som do jogo no alto-falante de cada controle, no Volume do cartão dele.
+baixinho, só o som do jogo no alto-falante de cada controle, no nível próprio dele.
 
 Com o «Ajuste» em «Sempre o universal» e uma receita do jogo aberto em qualquer origem, a faixa
 ganha a linha «Ajuste do jogo» com o nome dela; em «Automático», sem receita do jogo ou sem jogo
 aberto, a linha não existe. Vale em todo controle: a receita se escolhe pelo jogo, não pelo
 controle que o abre.
 
-D-2911-O-SOM-BAIXINHO-NASCE-NO-PRIMEIRO-DEGRAU-DO-VOLUME: o Volume do cartão nasce em 25 %, e o
-universal pede ao Hefesto (``alto_falante.ligar``), por controle que sente, a fonte «só o jogo» com
-esse volume, renovado e solto como o corpo: o controle que sai do pedido, o volume em zero, o canal do
+D-2911-O-SOM-BAIXINHO-TEM-O-NIVEL-PROPRIO: o Som baixinho nasce em 25 % e o Volume do cartão em
+100 %, e o universal pede ao Hefesto (``alto_falante.ligar``), por controle que sente, a fonte «só o
+jogo» no nível próprio, renovado e solto como o corpo: o controle que sai do pedido, o canal do
 alto-falante desligado, a receita do jogo no lugar do universal e a saída da extensão soltam o pedido.
 Vale de P1 a P4, no cabo e no rádio: o pedido é de cada controle, pelo ``uniq``.
 """
@@ -189,7 +189,7 @@ def _com_o_universal(pasta: Path, opcoes: dict[str, Any] | None = None,
 
 
 @pytest.mark.parametrize("controles", [1, 2, 3, 4])
-def test_o_universal_pede_o_som_baixinho_de_cada_controle_pelo_volume_do_cartao(
+def test_o_universal_pede_o_som_baixinho_de_cada_controle_no_nivel_proprio(
         tmp_path: Path, controles: int) -> None:
     extensao = _com_o_universal(tmp_path, controles=controles)
     assert extensao.receita.universal
@@ -197,18 +197,13 @@ def test_o_universal_pede_o_som_baixinho_de_cada_controle_pelo_volume_do_cartao(
         u: BAIXINHO for u in UNIQS[:controles]}
     extensao.niveis = ajustes.ajustar_o_nivel(extensao.niveis, "volume", "jogador-1", "75")
     extensao.niveis = ajustes.ajustar_o_nivel(extensao.niveis, "volume", "jogador-2", "0")
-    pedidos = extensao.pedidos_do_alto_falante()
-    assert pedidos[UNIQS[0]] == {"fonte": "jogo", "volume": 0.75}
-    assert UNIQS[1] not in pedidos, "volume em zero não pede"
-    assert len(pedidos) == controles - (1 if controles > 1 else 0)
+    assert extensao.pedidos_do_alto_falante() == {u: BAIXINHO for u in UNIQS[:controles]}
 
 
-def test_o_volume_do_cartao_nasce_no_primeiro_degrau_e_a_forca_em_cem() -> None:
+def test_o_volume_do_cartao_nasce_em_cem_como_a_forca() -> None:
     cartao = {c["id"]: c["valor"] for c in ajustes.controles_do_cartao({}, "jogador-1")}
-    assert cartao == {"forca": "100", "volume": "25"}
-    escolhido = ajustes.ajustar_o_nivel({}, "volume", "jogador-1", "100")
-    assert {c["id"]: c["valor"] for c in ajustes.controles_do_cartao(escolhido, "jogador-1")
-            }["volume"] == "100"
+    assert cartao == {"forca": "100", "volume": "100"}
+    assert ajustes.NIVEL_DO_SOM_BAIXINHO == 25
 
 
 def test_o_controle_que_nao_sente_o_canal_calado_e_a_receita_do_jogo_nao_pedem(

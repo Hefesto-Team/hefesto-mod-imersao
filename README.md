@@ -58,8 +58,8 @@ sentidos  →  derivados  →  estados  →  regras  →  efeitos  →  a porta
   chaves, o intervalo, a duração (100 a 1500 ms), o volume, a força e o tipo. Cada cartão só
   aparece quando a receita que vale tem o efeito dele (o `@presente` pelos `presentes` do estado).
   Controles: um cartão por controle conectado, pela cor do plástico, com a chave «Sente os efeitos»
-  (o desligado não recebe nada da extensão), a Força e o Volume dele (0 a 100 %, de 25 em 25; a
-  Força nasce em 100 % e o Volume em 25 %: valem juntos, vezes a Intensidade, a Força em tudo menos o
+  (o desligado não recebe nada da extensão), a Força e o Volume dele (0 a 100 %, de 25 em 25; os
+  dois nascem em 100 %: valem juntos, vezes a Intensidade, a Força em tudo menos o
   alto-falante e o Volume só nele); a
   escolha fica em `controles.json`, pelo número do jogador. Os ajustes da aba Sentir moram em
   `opcoes.py` e valem em toda receita, como o Som no corpo e os Gatilhos que vibram, que aparecem
@@ -153,8 +153,8 @@ Nativo e no Steam Input a porta recusa, e a linha do minuto conta a recusa.
 
 Com o universal valendo (o «Ajuste» em «Sempre o universal», ou em «Automático» no jogo que não tem
 receita), a extensão liga também o **Som baixinho**: só o som do jogo no alto-falante de cada controle
-que sente, no Volume do cartão dele, que nasce em 25 %, pelo `alto_falante.ligar` da porta (permissão
-`escrever:alto_falante`), com o mesmo prazo de 5 s e a mesma renovação. O Volume em 0 %, o controle
+que sente, no nível próprio dele (25 %, o primeiro degrau, que não é o Volume do cartão), pelo `alto_falante.ligar` da porta (permissão
+`escrever:alto_falante`), com o mesmo prazo de 5 s e a mesma renovação. O controle
 calado, o canal «Alto-falante» desligado e a receita do jogo no lugar do universal soltam o pedido. A
 porta que cede (o controle sem endpoint de som, o Modo Nativo) diz o motivo, e a linha do minuto o conta.
 
