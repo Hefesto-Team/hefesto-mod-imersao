@@ -9,12 +9,31 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import subprocess
+import sys
+import tempfile
+import textwrap
 import time
 from pathlib import Path
 from typing import Any
 
 import pytest
-from apoio import DOIS, QUATRO, RAIZ, TRES, UM
+from apoio import (
+    COBERTO,
+    DOIS,
+    O_JOGO_ESCREVE,
+    QUATRO,
+    RAIZ,
+    SOLTO,
+    TETO_CHEIO,
+    TRES,
+    UM,
+    EscritasDeMentira,
+    PortaDeMentira,
+    Recusa,
+    conferir_a_assinatura,
+)
 
 import opcoes as ajustes
 import servidor
@@ -252,3 +271,169 @@ def test_o_nome_de_cada_canal_no_agora_e_o_rotulo_da_chave_dele() -> None:
     rotulos = {o["id"]: o["rotulo"] for o in _manifesto()["opcoes"]}  # (noqa-acento)
     for canal, rotulo in servidor.ROTULOS_DOS_CANAIS.items():
         assert rotulos.get(f"canal_{canal}", rotulos["peso_da_mira"]) == rotulo
+
+
+MEMORIA = {"entradas": [{"nome": "vida", "modulo": "Jogo-Win64-Shipping.exe", "tipo": "f32",
+                         "cadeia_de_ponteiros": [0x04A1C2D0, 0x30, 0x2A8], "hz": 10}],
+           "faixa": {"min": 1000, "max": 2000}}
+
+
+def _porta_ou_pular() -> Any:
+    return pytest.importorskip("hefesto_dualsense4unix.mods.porta")
+
+
+def _assinar(topicos: list[str], permissoes: Any = None, **extra: Any) -> Recusa | None:
+    params = {"topicos": topicos, **extra}
+    try:
+        if permissoes is None:
+            conferir_a_assinatura(params)
+        else:
+            conferir_a_assinatura(params, permissoes)
+    except Recusa as recusa:
+        return recusa
+    return None
+
+
+def test_a_porta_de_mentira_recusa_a_assinatura_que_a_do_hefesto_recusa() -> None:
+    porta = _porta_ou_pular()
+    sem_memoria = _assinar(["jogo.memoria"])
+    assert sem_memoria is not None and sem_memoria.codigo == porta.CODE_INVALID_PARAMS
+    desconhecido = _assinar(["jogo.inventado"], {"ler:jogo.inventado"})
+    assert desconhecido is not None and desconhecido.codigo == porta.CODE_INVALID_PARAMS
+    sem_permissao = _assinar(["jogo.memoria"], set(), memoria=MEMORIA)
+    assert sem_permissao is not None and sem_permissao.codigo == porta.CODE_SEM_PERMISSAO
+    vazia = _assinar([])
+    assert vazia is not None and vazia.codigo == porta.CODE_INVALID_PARAMS
+
+
+def test_a_porta_de_mentira_aceita_a_assinatura_que_a_do_hefesto_aceita() -> None:
+    _porta_ou_pular()
+    assert _assinar(["jogo.vibracao", "botoes"]) is None
+    assert _assinar(["jogo.memoria"], memoria=MEMORIA) is None
+
+
+def test_as_respostas_da_porta_de_mentira_tem_o_codigo_da_porta_de_verdade() -> None:
+    porta = _porta_ou_pular()
+    assert TETO_CHEIO.codigo == porta.CODE_TETO_CHEIO == -32014
+    assert O_JOGO_ESCREVE.codigo == porta.CODE_O_JOGO_ESCREVE == -32011
+    assert COBERTO["status"] == "coberto" and "vence" in COBERTO
+    assert SOLTO == {"status": "solto"}
+
+
+def test_a_escrita_de_mentira_responde_coberto_solto_teto_e_jogo_sem_escrever() -> None:
+    porta = EscritasDeMentira(respostas={
+        "luz.set": COBERTO, "gatilho.set": SOLTO, "motor.set": TETO_CHEIO,
+        "vibracao.set": O_JOGO_ESCREVE})
+
+    async def corpo() -> list[Any]:
+        achados: list[Any] = [await porta.pedir("luz.set", {"uniq": UM}),
+                              await porta.pedir("gatilho.set", {"uniq": UM})]
+        for metodo in ("motor.set", "vibracao.set"):
+            with pytest.raises(Recusa) as recusa:
+                await porta.pedir(metodo, {"uniq": UM})
+            achados.append(recusa.value.codigo)
+        achados.append(await porta.pedir("luz.clear", {"uniq": UM}))
+        return achados
+
+    achados = asyncio.run(corpo())
+
+    assert achados == [COBERTO, SOLTO, -32014, -32011, {"status": "ok"}]
+    assert [m for _t, m, _p in porta.escritas] == ["luz.clear"]
+
+
+def _curto() -> Path:
+    return Path(tempfile.mkdtemp(prefix="im", dir="/tmp"))
+
+
+def test_a_extensao_assina_no_socket_na_lingua_que_a_porta_confere() -> None:
+    """A ``Extensao`` de verdade fala com a porta de mentira por socket: o que a porta do Hefesto
+    recusaria, a de mentira recusa; a receita que lê memória e tela passa."""
+    from test_a_receita_assina_na_lingua_da_porta import RECEITA
+
+    porta_do_hefesto = _porta_ou_pular()
+    pasta = _curto()
+    mentira = PortaDeMentira()
+    receita = ler_receita(json.dumps(RECEITA))
+
+    async def corpo() -> tuple[int | None, int | None]:
+        unix = await asyncio.start_unix_server(mentira.atender, str(pasta / "p.sock"))
+        porta = await servidor.Porta.abrir(str(pasta / "p.sock"))
+        try:
+            extensao = servidor.Extensao(porta, receita)
+            await extensao.assinar()
+            await extensao.ver_a_tela()
+            with pytest.raises(servidor.RecusaDaPorta) as sem_memoria:
+                await porta.pedir("eventos.assinar", {"topicos": ["jogo.memoria"]})
+            with pytest.raises(servidor.RecusaDaPorta) as tela_torta:
+                await porta.pedir("tela.ver", {"tela": {"regioes": "torta"}})
+            return sem_memoria.value.codigo, tela_torta.value.codigo
+        finally:
+            porta.fechar()
+            unix.close()
+
+    codigos = asyncio.run(corpo())
+
+    assert codigos == (porta_do_hefesto.CODE_INVALID_PARAMS,) * 2
+    assert {"jogo.memoria", "jogo.tela", "botoes"} <= mentira.assinados
+
+
+def test_a_resposta_ligada_na_porta_de_mentira_chega_a_extensao_como_recusa() -> None:
+    pasta = _curto()
+    mentira = PortaDeMentira(respostas={"luz.set": TETO_CHEIO, "gatilho.set": COBERTO})
+
+    async def corpo() -> tuple[int | None, dict[str, Any]]:
+        unix = await asyncio.start_unix_server(mentira.atender, str(pasta / "p.sock"))
+        porta = await servidor.Porta.abrir(str(pasta / "p.sock"))
+        try:
+            with pytest.raises(servidor.RecusaDaPorta) as recusa:
+                await porta.pedir("luz.set", {})
+            return recusa.value.codigo, await porta.pedir("gatilho.set", {})
+        finally:
+            porta.fechar()
+            unix.close()
+
+    assert asyncio.run(corpo()) == (-32014, COBERTO)
+
+
+_PULO = textwrap.dedent('''
+    import pytest
+
+    def test_pula_pelo_marcador():
+        pytest.skip("sem a ferramenta")
+
+    def test_pula_pelo_import():
+        pytest.importorskip("modulo_que_nao_existe_aqui")
+
+    @pytest.mark.skipif(True, reason="marcado")
+    def test_pula_pela_marca():
+        pass
+''')
+
+
+def _rodar_a_pasta_de_pulos(sem_pulo: bool) -> subprocess.CompletedProcess[str]:
+    pasta = _curto()
+    (pasta / "conftest.py").write_text(
+        (RAIZ / "testes" / "conftest.py").read_text(encoding="utf-8"), encoding="utf-8")
+    (pasta / "test_pulos.py").write_text(_PULO, encoding="utf-8")
+    ambiente = {k: v for k, v in os.environ.items() if k != "HEFESTO_IMERSAO_SEM_PULO"}
+    if sem_pulo:
+        ambiente["HEFESTO_IMERSAO_SEM_PULO"] = "1"
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(pasta),
+         str(pasta)],
+        cwd=pasta, env=ambiente, capture_output=True, text=True, timeout=120, check=False)
+
+
+def test_com_a_chave_ligada_todo_pulo_vira_falha() -> None:
+    feito = _rodar_a_pasta_de_pulos(sem_pulo=True)
+
+    assert feito.returncode != 0, feito.stdout
+    assert "skipped" not in feito.stdout, feito.stdout
+    assert feito.stdout.count("pulo proibido (HEFESTO_IMERSAO_SEM_PULO=1)") >= 3, feito.stdout
+
+
+def test_sem_a_chave_o_pulo_segue_sendo_pulo() -> None:
+    feito = _rodar_a_pasta_de_pulos(sem_pulo=False)
+
+    assert feito.returncode == 0, feito.stdout
+    assert "3 skipped" in feito.stdout, feito.stdout

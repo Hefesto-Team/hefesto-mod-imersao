@@ -12,7 +12,8 @@ permissions:
 
 # CADA-EXTENSAO-CONFERE-A-PROPRIA-VERSAO-NO-CI-01: a extensão roda os próprios testes e o conferidor
 # contra o Hefesto do `main`, a cada push e toda segunda-feira, e fica vermelha quando o Hefesto muda
-# o que ela lê. O Hefesto entra pelo PYTHONPATH, sem instalar o pacote.
+# o que ela lê. O Hefesto entra pelo PYTHONPATH, sem instalar o pacote, e a prova que pularia
+# (o Hefesto, o ruff ou o mypy fora do ar) reprova: HEFESTO_IMERSAO_SEM_PULO=1.
 jobs:
   extensao:
     runs-on: ubuntu-24.04
@@ -30,11 +31,12 @@ jobs:
         with:
           python-version: '3.12'
       - name: Dependências do Hefesto e dos testes
-        run: python -m pip install pytest pydantic structlog PyYAML platformdirs filelock numpy ruff==0.16.10 mypy==2.3.1
+        run: python -m pip install pytest pydantic structlog PyYAML platformdirs filelock numpy cryptography ruff==0.16.10 mypy==2.3.1
       - name: Testes da extensão contra o Hefesto do main
         working-directory: extensao
         env:
           PYTHONPATH: ${{ github.workspace }}/hefesto/src
+          HEFESTO_IMERSAO_SEM_PULO: '1'
         run: python -m pytest testes
       - name: O conferidor do Hefesto (versão, licença, README e leitor)
         run: python hefesto/scripts/conferir_as_extensoes.py extensao
