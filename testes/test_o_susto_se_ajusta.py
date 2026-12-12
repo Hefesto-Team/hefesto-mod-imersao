@@ -1,6 +1,3 @@
-"""O susto se ajusta na janela (duração, volume e força, em toda receita) e a tela só se lê no
-clique «Ver a tela», contra uma porta de mentira com o contrato do ``tela.ver``/``tela.parar`` e o
-``dura_s`` do recorte; o Hefesto que não conhece o pedido vira a linha «Tela», nunca erro em laço."""
 from __future__ import annotations
 
 import asyncio
@@ -37,9 +34,6 @@ MESAS: dict[str, list[dict[str, Any]]] = {
 
 
 class PortaQueGuardaOsRegistros(EscritasDeMentira):
-    """A porta de mentira que guarda os golpes de cada ``haptica.registrar`` e recusa o
-    ``som.tocar`` com ``-32015`` nos controles pelo rádio sem vaga na ponte."""
-
     def __init__(self, sem_ponte: frozenset[str] = frozenset(), **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.golpes: dict[str, list[list[float]]] = {}
@@ -55,15 +49,14 @@ class PortaQueGuardaOsRegistros(EscritasDeMentira):
 
 def _sustos(porta: EscritasDeMentira, uniq: str) -> list[tuple[float, dict[str, Any]]]:
     return [(t, p) for t, p in porta.de("haptica.tocar")
-            if p["id"] == "susto" and p["uniq"] == uniq]  # (noqa-acento)
+            if p["id"] == "susto" and p["uniq"] == uniq]
 
 
 def _quanto_durou(porta: EscritasDeMentira, uniq: str) -> float:
-    """Do primeiro toque do susto até a escrita seguinte do mesmo lado que já não é ele."""
     tocados = [(t, p) for t, p in porta.de("haptica.tocar")
                if p["uniq"] == uniq and p["lado"] == "esquerdo"]
-    inicio = next(t for t, p in tocados if p["id"] == "susto" and p["forca"] > 0)  # (noqa-acento)
-    fim = next(t for t, p in tocados if t > inicio and (p["id"] != "susto" or not p["forca"]))  # (noqa-acento)
+    inicio = next(t for t, p in tocados if p["id"] == "susto" and p["forca"] > 0)
+    fim = next(t for t, p in tocados if t > inicio and (p["id"] != "susto" or not p["forca"]))
     return fim - inicio
 
 
@@ -75,7 +68,7 @@ def test_a_duracao_escala_os_golpes_do_susto_com_a_mesma_forma() -> None:
         assert (depois.inicio_ms, depois.dura_ms) == (antes.inicio_ms * 2, antes.dura_ms * 2)
         assert (depois.frequencia_hz, depois.amplitude) == (antes.frequencia_hz, antes.amplitude)
     assert catalogo.padrao("susto", 300) is base and catalogo.padrao("susto") is base
-    assert catalogo.padrao("coracao", 900) is catalogo.PADROES["coracao"]  # (noqa-acento)
+    assert catalogo.padrao("coracao", 900) is catalogo.PADROES["coracao"]
     assert catalogo.envelope("susto", 590, dura_ms=600) > 0 == catalogo.envelope("susto", 590)
 
 
@@ -117,7 +110,7 @@ def test_volume_e_forca_em_zero_calam_o_susto_e_o_resto_segue() -> None:
     porta = PortaQueGuardaOsRegistros(com_haptica=True, com_som=True)
     _correr(_universal(opcoes={"volume_do_susto": 0, "forca_do_susto": 0}), porta, 19_000, LINHA)
     assert not porta.de("som.tocar") and not _sustos(porta, UM)
-    assert any(p["id"] == "coracao" for _, p in porta.de("haptica.tocar"))  # (noqa-acento)
+    assert any(p["id"] == "coracao" for _, p in porta.de("haptica.tocar"))
 
 
 def test_mesa_mista_o_radio_sem_ponte_recusa_o_som_e_os_outros_tocam() -> None:
@@ -140,8 +133,6 @@ def test_a_receita_aceita_a_expressao_no_volume_na_forca_e_na_duracao() -> None:
 
 
 class PortaDaTela:
-    """A porta com o contrato da A-TELA-SO-SE-LE-NO-CLIQUE-01, ou o Hefesto de antes dele."""
-
     def __init__(self, conhece: bool = True) -> None:
         self.conhece = conhece
         self.pedidos: list[tuple[str, dict[str, Any]]] = []

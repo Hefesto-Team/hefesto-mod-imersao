@@ -1,10 +1,3 @@
-"""O que as provas dividem: a raiz no caminho, os controles forjados e as portas de mentira.
-
-As portas de mentira conferem o ``eventos.assinar`` e o ``tela.ver`` com as funções da porta do
-Hefesto quando ele é importável, e ligam a um método (``respostas``) a resposta que a porta de
-verdade dá: :data:`COBERTO` (o pedido coberto por um mais forte), :data:`SOLTO`, :data:`TETO_CHEIO`
-(-32014) e :data:`O_JOGO_ESCREVE` (-32011).
-"""
 from __future__ import annotations
 
 import asyncio
@@ -27,7 +20,6 @@ PERMISSOES_DO_MANIFESTO = frozenset(
 
 
 def vibracao_do_jogo(uniq: str, forte: int, fraco: int = 0, jogador: int = 1) -> dict[str, Any]:
-    """Os dados do ``jogo.vibracao`` como a porta os entrega: os pares em ``[fraco, forte]``."""
     return {"uniq": uniq, "jogador": jogador, "pedido": [fraco, forte],
             "efetivo": [fraco, forte], "jogo": [forte, fraco], "toques": [0, 0], "t": 1.0}
 
@@ -39,7 +31,6 @@ class Recusa(RuntimeError):
 
 
 def porta_do_hefesto() -> Any:
-    """O módulo da porta do Hefesto, ou ``None`` quando ele não é importável."""
     try:
         return importlib.import_module("hefesto_dualsense4unix.mods.porta")
     except ImportError:
@@ -53,7 +44,6 @@ O_JOGO_ESCREVE = Recusa("o jogo vence neste canal: mais fraco que o pedido vivo"
 
 
 def conferir_a_tela(params: dict[str, Any]) -> None:
-    """O ``tela.ver`` conferido pela função da porta de verdade (sem o Hefesto, nada se confere)."""
     porta = porta_do_hefesto()
     if porta is None:
         return
@@ -65,12 +55,6 @@ def conferir_a_tela(params: dict[str, Any]) -> None:
 
 def conferir_a_assinatura(
         params: dict[str, Any], permissoes: Collection[str] = PERMISSOES_DO_MANIFESTO) -> None:
-    """O ``eventos.assinar`` conferido pelas funções da porta de verdade, como ela o confere.
-
-    Tópico desconhecido, falta de permissão, ``dedos`` sem ``entradas``, ``jogo.memoria`` sem
-    ``memoria`` e ``jogo.tela`` com região torta viram :class:`Recusa` com o código e a frase da porta. Sem o Hefesto importável,
-    nada se confere.
-    """
     porta = porta_do_hefesto()
     if porta is None:
         return
@@ -96,18 +80,6 @@ def conferir_a_assinatura(
 
 
 class EscritasDeMentira:
-    """O ``pedir`` da porta sem socket: guarda ``(instante, método, params)`` de cada escrita.
-
-    :meth:`responder` liga a um método a resposta da porta de verdade (:data:`COBERTO`,
-    :data:`SOLTO`, ou uma :class:`Recusa` como :data:`TETO_CHEIO` e :data:`O_JOGO_ESCREVE`); o
-    pedido que ela não deixa passar não se escreve. ``com_haptica`` e ``com_som`` dizem se a porta conhece ``haptica.tocar`` e ``som.tocar``;
-    sem eles, a resposta é o -32601 de método desconhecido. Com ``devolve``, o ``luz.set`` e o
-    ``gatilho.set`` que levam ``ate_ms`` respondem ``devolve: true``, como a porta que devolve o
-    que havia quando o prazo vence. Como no Hefesto, o ``haptica.tocar``
-    de um padrão que não passou pelo ``haptica.registrar`` recusa com -32602. O registro não escreve no controle: ele
-    fica em ``registros``, com o número de escritas que já havia, e não em ``escritas``.
-    """
-
     def __init__(self, com_haptica: bool = False, com_som: bool = False,
                  devolve: bool = False) -> None:
         self.agora = 0.0
@@ -120,7 +92,6 @@ class EscritasDeMentira:
         self.registros: list[tuple[int, str]] = []
 
     def responder(self, respostas: dict[str, Any]) -> EscritasDeMentira:
-        """Liga as ``respostas`` por método e devolve a própria porta."""
         self.ligadas.update(respostas)
         return self
 
@@ -152,8 +123,6 @@ class EscritasDeMentira:
 
 
 class PortaDeMentira:
-    """A porta das modificações do lado do Hefesto, num socket: guarda cada pedido."""
-
     def __init__(self, controles: list[dict[str, Any]] | None = None,
                  permissoes: Collection[str] = PERMISSOES_DO_MANIFESTO,
                  respostas: dict[str, Any] | None = None) -> None:
@@ -186,7 +155,7 @@ class PortaDeMentira:
             elif ligada is not None:
                 resultado = dict(ligada)
             elif metodo == "mod.ola":
-                resultado = {"id": "imersao", "api": 2, "permissoes": []}  # (noqa-acento)
+                resultado = {"id": "imersao", "api": 2, "permissoes": []}
             elif metodo == "controles.lista":
                 resultado = {"controles": self.controles}
             elif metodo == "eventos.assinar":

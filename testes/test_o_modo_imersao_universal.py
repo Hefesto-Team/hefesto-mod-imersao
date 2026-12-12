@@ -1,18 +1,3 @@
-"""O Modo imersão universal: em «Sempre o universal», a faixa do alto diz que o jogo aberto tem
-ajuste próprio, para quem escolheu o universal saber o que deixou de fora; e o universal liga o Som
-baixinho, só o som do jogo no alto-falante de cada controle, no menor entre o nível próprio dele e o Volume do cartão.
-
-Com o «Ajuste» em «Sempre o universal» e uma receita do jogo aberto em qualquer origem, a faixa
-ganha a linha «Ajuste do jogo» com o nome dela; em «Automático», sem receita do jogo ou sem jogo
-aberto, a linha não existe. Vale em todo controle: a receita se escolhe pelo jogo, não pelo
-controle que o abre.
-
-D-2911-O-SOM-BAIXINHO-TEM-O-NIVEL-PROPRIO: o Som baixinho nasce em 25 % e o Volume do cartão em
-100 %, e o universal pede ao Hefesto (``alto_falante.ligar``), por controle que sente, a fonte «só o
-jogo» no nível próprio, renovado e solto como o corpo: o controle que sai do pedido, o canal do
-alto-falante desligado, a receita do jogo no lugar do universal e a saída da extensão soltam o pedido.
-Vale de P1 a P4, no cabo e no rádio: o pedido é de cada controle, pelo ``uniq``.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -158,9 +143,6 @@ def test_a_linha_vale_com_um_a_quatro_controles(tmp_path: Path, controles: int) 
 
 def test_a_linha_diz_a_origem_na_lingua_da_janela_e_o_nome_so_da_receita_de_quem_joga(
         tmp_path: Path) -> None:
-    """A estudada e a da comunidade se dizem pelo rótulo da origem (o nome do arquivo delas é do
-    repositório, não de quem joga); a de quem joga, pelo nome que ela deu ao arquivo, menos o que
-    se chama pela chave do jogo."""
     dados = tmp_path / "dados"
     biblioteca = Biblioteca(RAIZ / "receitas" / "estudadas", dados, servidor.carregar_o_universal)
     assert biblioteca.do_jogo(JOGO).nome == "Receita estudada"  # type: ignore[union-attr]

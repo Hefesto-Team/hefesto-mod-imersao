@@ -1,10 +1,3 @@
-"""A receita que lê memória ou tela assina na língua da porta do Hefesto.
-
-A porta pede ``memoria: {entradas, faixa}`` para o ``jogo.memoria`` e ``tela: {regioes}`` para o
-``jogo.tela``, nas formas dela (``cadeia_de_ponteiros``, ``largura``/``altura``, ``cor``). A porta de
-mentira daqui confere cada assinatura e cada ``tela.ver`` com as funções do próprio Hefesto, sem
-dublê, e recusa o tópico que ele não conhece e o que o manifesto não pede.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -24,15 +17,15 @@ from receita.formato import ReceitaRecusada, ler_receita
 porta_do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.porta")
 
 MANIFESTO = json.loads((RAIZ / "hefesto-mod.json").read_text(encoding="utf-8"))
-PERMISSOES = set(MANIFESTO["permissoes"])  # (noqa-acento)
-LEITURA = {"tipo": "f32", "modulo": "Jogo-Win64-Shipping.exe", "base": "0x04A1C2D0",  # (noqa-acento)
+PERMISSOES = set(MANIFESTO["permissoes"])
+LEITURA = {"tipo": "f32", "modulo": "Jogo-Win64-Shipping.exe", "base": "0x04A1C2D0",
            "saltos": ["0x30", "0x2A8"], "hz": 10}
 REGIAO = {"x": 0.1, "y": 0.2, "w": 0.3, "h": 0.05, "cor": [200, 30, 30], "tolerancia": 40}
 RECEITA: dict[str, Any] = {
     "formato": 1, "motor": ">=1,<2",
     "jogo": {"chave": "steam_app_1234567", "janela": ["Jogo-Win64-Shipping.exe"],
              "builds": {"steam_buildid": ["1000", "2000"]}, "leitura_de_memoria": "pede"},
-    "permissoes": ["ler:jogo.memoria", "ler:jogo.tela", "ler:botoes"],  # (noqa-acento)
+    "permissoes": ["ler:jogo.memoria", "ler:jogo.tela", "ler:botoes"],
     "sentidos": {
         "vida": {"de": "jogo.memoria", "especie": "nivel", "escala": [0, 100], "leitura": LEITURA},
         "barra": {"de": "jogo.tela", "especie": "nivel", "regiao": REGIAO},
@@ -41,8 +34,6 @@ RECEITA: dict[str, Any] = {
 
 
 class PortaQueConfere:
-    """O ``eventos.assinar`` e o ``tela.ver`` conferidos como o Hefesto os confere."""
-
     def __init__(self, recusa: str | None = None) -> None:
         self.pedidos: list[tuple[str, dict[str, Any]]] = []
         self.assinados: list[str] = []
@@ -87,7 +78,6 @@ def _extensao(porta: PortaQueConfere, dados: dict[str, Any] | None = None
 
 
 def test_a_memoria_e_a_regiao_se_assinam_com_o_que_a_porta_confere() -> None:
-    """D-2511-A-RECEITA-DE-MEMORIA-E-TELA-ASSINA-NA-LINGUA-DA-PORTA: a leitura e a região vão à porta."""
     porta = PortaQueConfere()
     extensao = _extensao(porta)
 
@@ -100,7 +90,7 @@ def test_a_memoria_e_a_regiao_se_assinam_com_o_que_a_porta_confere() -> None:
     memoria = next(p for p in porta.de("eventos.assinar") if "jogo.memoria" in p["topicos"])
     assert memoria["topicos"] == ["jogo.memoria"]
     assert memoria["memoria"] == {
-        "entradas": [{"nome": "vida", "modulo": "Jogo-Win64-Shipping.exe", "tipo": "f32",  # (noqa-acento)
+        "entradas": [{"nome": "vida", "modulo": "Jogo-Win64-Shipping.exe", "tipo": "f32",
                       "cadeia_de_ponteiros": [0x04A1C2D0, 0x30, 0x2A8], "hz": 10}],
         "faixa": {"min": 1000, "max": 2000}}
     regioes = {"regioes": [{"nome": "barra", "x": 0.1, "y": 0.2, "largura": 0.3, "altura": 0.05,
@@ -184,7 +174,7 @@ def test_todo_topico_que_o_formato_aceita_a_porta_entrega_e_o_manifesto_pede() -
 
 
 def test_a_receita_que_le_a_bateria_se_recusa_com_a_linha() -> None:
-    dados = {"formato": 1, "motor": ">=1,<2", "permissoes": ["ler:bateria"],  # (noqa-acento)
+    dados = {"formato": 1, "motor": ">=1,<2", "permissoes": ["ler:bateria"],
              "sentidos": {"carga": {"de": "bateria", "especie": "nivel", "campo": "nivel"}}}
     with pytest.raises(ReceitaRecusada, match="sentidos.carga.de: «bateria» fora da lista"):
         ler_receita(json.dumps(dados))

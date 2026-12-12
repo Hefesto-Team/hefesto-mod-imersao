@@ -1,11 +1,3 @@
-"""O microfone de cada controle, só pelo nível: o silêncio longo e o barulho súbito.
-
-``microfone.nivel`` traz o pico de 0 a 1 de cada controle. O nível abaixo de :data:`SILENCIO` por
-mais de :data:`SILENCIO_LONGO_MS` sobe o ``silencio`` até 1 em :data:`SOBE_EM_MS`; o pico que salta
-acima de :data:`SUBITO` depois de silêncio é «se mexeu»: sai o evento ``mexeu``, o silêncio
-recomeça e o ``sobressalto`` vai a 1 e cai pela metade a cada :data:`MEIA_VIDA_DO_SOBRESSALTO_MS`.
-O microfone mudo não dá opinião: aquele controle sai da conta.
-"""
 from __future__ import annotations
 
 from collections.abc import Iterable

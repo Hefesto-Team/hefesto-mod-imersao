@@ -1,18 +1,3 @@
-"""Qual receita vale agora: a do jogo aberto, pela chave dele, ou o universal.
-
-As receitas moram em três lugares, nesta ordem de precedência: as de quem joga
-(``$HEFESTO_MOD_DADOS/receitas/*.json``, e o ``receita.json`` de antes), as estudadas que vêm com a
-extensão (``receitas/estudadas/*.json``) e as da comunidade, baixadas e conferidas
-(``$HEFESTO_MOD_DADOS/comunidade/*.json``). Cada arquivo diz o jogo dele em ``jogo.chave``; o nome do
-arquivo não conta. A receita de quem joga sem ``jogo.chave`` vale em todo jogo sem receita própria,
-como valia o ``receita.json`` antes de existir receita por jogo. Sem nenhuma, ou com «Universal» na
-opção ``receita``, vale o universal. A receita recusada vai ao diário com a linha do erro e não
-conta.
-
-O arquivo validado (ou recusado) se guarda pelo caminho, o instante de modificação e o tamanho: a
-escolha de uma receita não relê nem valida de novo o que não mudou no disco, e o arquivo que muda
-é lido outra vez. A recusa vai ao diário uma vez por versão do arquivo.
-"""
 from __future__ import annotations
 
 import os
@@ -39,8 +24,6 @@ ESCOLHAS_DA_RECEITA = (PELO_JOGO, UNIVERSAL_SEMPRE)
 
 @dataclass(frozen=True)
 class Escolhida:
-    """A receita que vale, de onde ela veio e o arquivo dela (``None`` no universal)."""
-
     receita: Receita
     origem: str
     arquivo: Path | None = None
@@ -51,9 +34,6 @@ class Escolhida:
 
     @property
     def nome(self) -> str:
-        """Como a faixa a chama: a de quem joga, pelo nome que ela deu ao arquivo (sem o
-        ``.json``); a estudada, a da comunidade e a de arquivo que se chama pela chave do jogo,
-        pelo rótulo da origem, na língua da janela."""
         if (self.origem != "sua" or self.arquivo is None
                 or CHAVE_DE_JOGO.fullmatch(self.arquivo.stem)):
             return self.rotulo
@@ -65,8 +45,6 @@ class Escolhida:
 
 
 class Biblioteca:
-    """As pastas de receitas e o universal; :meth:`para` escolhe a do jogo."""
-
     def __init__(self, estudadas: Path, dados: Path | None, universal: Callable[[], Receita],
                  diario: Callable[[str], None] | None = None) -> None:
         self.estudadas = estudadas
@@ -76,7 +54,6 @@ class Biblioteca:
         self._guardadas: dict[Path, tuple[tuple[int, int], Receita | None]] = {}
 
     def pastas(self) -> dict[str, list[Path]]:
-        """Os arquivos de cada origem, em ordem de nome."""
         sua: list[Path] = []
         comunidade: list[Path] = []
         if self.dados is not None:
@@ -106,8 +83,6 @@ class Biblioteca:
                 yield arquivo, receita
 
     def _achar(self, chave: str | None) -> tuple[Escolhida | None, Escolhida | None]:
-        """A receita do jogo ``chave`` pela precedência das origens e a geral de quem joga (a que
-        não diz o jogo), as duas sem olhar a escolha do «Ajuste»."""
         pastas = self.pastas()
         vivos = {arquivo for arquivos in pastas.values() for arquivo in arquivos}
         self._guardadas = {k: v for k, v in self._guardadas.items() if k in vivos}
@@ -122,12 +97,9 @@ class Biblioteca:
         return None, geral
 
     def do_jogo(self, chave: str | None) -> Escolhida | None:
-        """A receita que o jogo ``chave`` tem em alguma origem, ou ``None`` sem receita própria;
-        o «Sempre o universal» não a tira da vista."""
         return self._achar(chave)[0]
 
     def para(self, chave: str | None, escolha: str = PELO_JOGO) -> Escolhida:
-        """A receita do jogo ``chave`` (``None`` fora de jogo) pela precedência das origens."""
         if escolha != UNIVERSAL_SEMPRE:
             do_jogo, geral = self._achar(chave)
             if do_jogo is not None:

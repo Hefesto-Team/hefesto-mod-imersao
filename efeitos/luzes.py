@@ -1,9 +1,3 @@
-"""As cinco luzes de jogador como lado: as duas da ponta acendem, e o número volta depois do prazo.
-
-A barra de luz é um RGB só e não tem lado. O lado na luz usa as luzes de jogador por máscara (o bit
-0 é a luz da esquerda) e por prazo, e quem devolve o número do jogador é o Hefesto, ao fim do prazo.
-O prazo nunca passa de :data:`PRAZO_MAXIMO_MS`: o número do jogador não some por mais que isso.
-"""
 from __future__ import annotations
 
 PRAZO_MAXIMO_MS = 600

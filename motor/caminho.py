@@ -1,18 +1,3 @@
-"""O caminho do controle do jogo, medido ao vivo: em que canal de cada controle o jogo escreve.
-
-O jogo pelo XInput só escreve os dois motores; pelo hidraw Sony ele escreve também a luz e o
-gatilho; com a saída de áudio do controle, ele ocupa a háptica. Nada disso vem de tabela: o
-:class:`Caminho` lê o que a porta já entrega (``jogo.vibracao``, ``jogo.haptica`` e
-``jogo.gatilho``) e a recusa ``-32011`` que o jogo vence (a luz do jogo não tem tópico). O canal em
-que o jogo escreveu nos últimos :data:`JANELA_MS` está ocupado, e nele a receita só sai quando é
-mais forte que o nível do jogo; no canal livre, ela sai inteira. O efeito que o jogo deixou no
-gatilho fica no gatilho até o jogo trocá-lo, e a porta só o manda na troca: ele ocupa a vaga até
-mudar, sem prazo.
-
-A máscara do lançamento (``jogo.identidade``) diz de saída se o jogo alcança a luz e o gatilho:
-pela máscara Xbox ou Nintendo, não, e a recusa nesses canais não é do jogo. O motor e a háptica
-não dependem da máscara: o motor chega por qualquer uma, e a háptica pelo áudio do controle.
-"""
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -48,15 +33,12 @@ class _Uso:
 
 
 def recusa_do_jogo(dados: Any) -> bool:
-    """A recusa ``-32011`` é do jogo quando ``data.vence`` diz ``jogo`` ou não diz nada."""
     if not isinstance(dados, dict) or "vence" not in dados:
         return True
     return dados["vence"] == "jogo"
 
 
 class Caminho:
-    """O nível que o jogo escreve em cada vaga ``(uniq, canal, lado)`` e a máscara dele."""
-
     def __init__(self) -> None:
         self.usos: dict[Vaga, _Uso] = {}
         self.mascaras: dict[str | None, str] = {}
@@ -96,12 +78,10 @@ class Caminho:
                 self._usou((uniq, "gatilho", qual), forca, t_ms, batida=False)
 
     def alcanca(self, uniq: str, canal: str) -> bool:
-        """Se o jogo pode escrever no canal pela máscara; sem máscara, pode."""
         mascara = self.mascaras.get(uniq, self.mascaras.get(None))
         return mascara is None or canal in ALCANCE[mascara]
 
     def recusou(self, vaga: Vaga, forca: float, dados: Any, t_ms: float) -> None:
-        """A porta recusou o pedido de ``forca``: o jogo vence ali com pelo menos essa força."""
         uniq, canal, _ = vaga
         if canal not in CANAIS or not recusa_do_jogo(dados) or not self.alcanca(uniq, canal):
             return
@@ -112,7 +92,6 @@ class Caminho:
         self.usos[vaga] = _Uso(max(forca, atual or 0.0), t_ms, batida=False, por_recusa=True)
 
     def nivel(self, vaga: Vaga, t_ms: float) -> float | None:
-        """O nível do jogo na vaga, ou ``None`` quando o jogo não a ocupa."""
         uso = self.usos.get(vaga)
         if uso is None or not self.alcanca(vaga[0], vaga[1]):
             return None
@@ -123,13 +102,11 @@ class Caminho:
         return uso.nivel
 
     def ocupadas(self, uniq: str, t_ms: float) -> set[str]:
-        """Os canais do controle em que o jogo escreveu na janela, ou que ele segura: o caminho."""
         return {canal for (u, canal, lado) in self.usos
                 if u == uniq and self.nivel((u, canal, lado), t_ms) is not None}
 
     def filtrar(self, vencedores: dict[Vaga, Pedido], t_ms: float,
                 haptica_pelo_motor: bool = False) -> dict[Vaga, Pedido]:
-        """Os vencedores que passam do jogo: no canal ocupado, só o mais forte que ele."""
         return {vaga: pedido for vaga, pedido in vencedores.items()
                 if self._passa(pedido, t_ms, haptica_pelo_motor)}
 

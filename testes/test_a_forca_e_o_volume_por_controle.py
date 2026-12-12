@@ -1,6 +1,3 @@
-"""A Força e o volume de cada controle, chamados pela cor do plástico, lado a lado na aba Jogo:
-valem juntos (uma barra não mexe na outra) e vezes a Força geral, de um a quatro controles, na mesa
-mista de cabo e rádio, e ficam guardados no ``controles.json``."""
 from __future__ import annotations
 
 import asyncio
@@ -83,7 +80,7 @@ def _correr(extensao: servidor.Extensao, porta: PortaDaMesa, ate_ms: float,
 
 def _susto(porta: PortaDaMesa, uniq: str) -> float:
     return max((p["forca"] for _, p in porta.de("haptica.tocar")
-                if p["uniq"] == uniq and p["id"] == "susto"), default=0.0)  # (noqa-acento)
+                if p["uniq"] == uniq and p["id"] == "susto"), default=0.0)
 
 
 def _volume(porta: PortaDaMesa, uniq: str) -> float | None:

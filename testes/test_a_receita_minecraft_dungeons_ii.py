@@ -1,10 +1,3 @@
-"""A receita estudada do Minecraft Dungeons II (Steam 1912410) numa linha do tempo gravada.
-
-O jogo manda no controle (21 efeitos de gatilho adaptativo nos arquivos dele) e a receita só soma:
-o coração pelo batimento do rumble, o susto pelo estalo forte na cena tensa e o lado pelo som. Em
-cada canal vale o mais forte: o gatilho do jogo sai igual enquanto é o mais forte, e o impacto da
-receita só entra onde passa dele.
-"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -65,8 +58,8 @@ LINHA_DO_GATILHO: list[tuple[float, Evento]] = [
 
 def test_a_receita_e_do_jogo_comeca_sem_memoria_e_a_biblioteca_a_escolhe(tmp_path: Path) -> None:
     receita = _receita()
-    assert receita.dados["jogo"] == {"chave": CHAVE, "leitura_de_memoria": "nao"}  # (noqa-acento)
-    assert not [p for p in receita.secao("permissoes") if "memoria" in p]  # (noqa-acento)
+    assert receita.dados["jogo"] == {"chave": CHAVE, "leitura_de_memoria": "nao"}
+    assert not [p for p in receita.secao("permissoes") if "memoria" in p]
     biblioteca = Biblioteca(RAIZ / "receitas" / "estudadas", tmp_path,
                             servidor.carregar_o_universal)
     escolhida = biblioteca.para(CHAVE)
@@ -113,17 +106,17 @@ def test_o_batimento_do_rumble_liga_o_coracao_e_o_estalo_forte_na_cena_tensa_e_o
     porta = EscritasDeMentira(com_haptica=True, com_som=True)
     _correr(_motor(), porta, 9000, linha)
     coracao = [(t, p) for t, p in porta.de("haptica.tocar")
-               if p["id"] == "coracao" and p["forca"] > 0]  # (noqa-acento)
+               if p["id"] == "coracao" and p["forca"] > 0]
     assert coracao and coracao[0][0] < 6000
-    assert {(p["forca"], p["bpm"]) for _, p in coracao} <= {(0.5, 95), (0.75, 130)}  # (noqa-acento)
+    assert {(p["forca"], p["bpm"]) for _, p in coracao} <= {(0.5, 95), (0.75, 130)}
     assert len([t for t, _ in porta.de("haptica.tocar") if 6000 <= t < 7000]) < 6
     assert [p for _, p in porta.de("som.tocar")] == [
         {"uniq": UM, "som": "recorte", "volume": 1.0, "t": 70.0, "dura_s": 0.3}]
-    assert [round(t) for t, p in porta.de("haptica.tocar") if p["id"] == "susto"][:1] == [7000]  # (noqa-acento)
+    assert [round(t) for t, p in porta.de("haptica.tocar") if p["id"] == "susto"][:1] == [7000]
 
 
 def test_sem_tensao_o_estalo_forte_nao_assusta() -> None:
     porta = EscritasDeMentira(com_haptica=True, com_som=True)
     _correr(_motor(), porta, 3000, [(1000, som("direito", 0.45, 1.0))])
     assert not porta.de("som.tocar")
-    assert not [p for _, p in porta.de("haptica.tocar") if p["forca"] > 0]  # (noqa-acento)
+    assert not [p for _, p in porta.de("haptica.tocar") if p["forca"] > 0]

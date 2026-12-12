@@ -1,11 +1,3 @@
-"""O som do jogo pelo estalo que o ouvido do Hefesto já corta, com o lado de onde ele veio.
-
-``jogo.som`` traz ``{t, evento: "estalo", lado, energia}``: a energia é o RMS em fração da escala
-cheia, e :data:`ENERGIA_CHEIA` é a força 1. O lado chega como texto (``esquerdo``, ``direito``,
-``centro``) ou como a razão ``(R - L) / (R + L)``, que vira texto pela mesma faixa do centro do
-Hefesto (:data:`CENTRO`). Todo estalo sai como ``estalo``; o de força :data:`FORTE` sai também como
-``estalo_forte``. O ``t`` do estalo segue junto: é ele que pede o recorte ao ``som.tocar``.
-"""
 from __future__ import annotations
 
 from typing import Any

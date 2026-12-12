@@ -96,7 +96,7 @@ async def _rodar(pasta: Path, porta: PortaDeMentira, corpo: Any) -> int:
 
 
 _RECEITA = {
-    "formato": 1, "motor": ">=1,<2", "permissoes": ["ler:jogo.vibracao"],  # (noqa-acento)
+    "formato": 1, "motor": ">=1,<2", "permissoes": ["ler:jogo.vibracao"],
     "sentidos": {"golpe": {"de": "jogo.vibracao", "especie": "evento", "campo": "pedido.1",
                            "escala": [0, 255], "limiar": 0.5}},
     "efeitos": {"tranco": {"canal": "motor", "forca": 1.0, "lado": "esquerdo", "dura_ms": 300}},
@@ -118,8 +118,8 @@ def test_o_processo_le_a_receita_assina_o_que_ela_usa_e_escreve_pela_porta(
     assert asyncio.run(_rodar(pasta_curta, porta, corpo)) == 0
     assert porta.metodos[:3] == ["mod.ola", "eventos.assinar", "controles.lista"]
     assert porta.de("mod.ola") == [{"ficha": "ficha-de-mentira"}]
-    assert porta.de("eventos.assinar") == [{"topicos": [  # (noqa-acento)
-        "conexao", "perfil.jogo", "jogo.vibracao", "jogo.identidade", "jogo.estilo"]}]  # (noqa-acento)
+    assert porta.de("eventos.assinar") == [{"topicos": [
+        "conexao", "perfil.jogo", "jogo.vibracao", "jogo.identidade", "jogo.estilo"]}]
     assert porta.de("vibracao.set")[:2] == [{"uniq": UM, "fraco": 0, "forte": 255},
                                             {"uniq": UM, "fraco": 0, "forte": 0}]
 
@@ -136,9 +136,9 @@ def test_sem_receita_ou_com_a_receita_recusada_vale_o_universal(
         assert extensao.receita.universal and not extensao.receita.vazia
 
     assert asyncio.run(_rodar(pasta_curta, porta, corpo)) == 0
-    assert porta.de("eventos.assinar") == [{"topicos": [  # (noqa-acento)
-        "conexao", "perfil.jogo", "jogo.vibracao", "jogo.gatilho", "jogo.haptica", "entradas", "botoes",  # (noqa-acento)
-        "movimento", "jogo.som", "microfone.nivel", "jogo.identidade", "jogo.estilo"]}]  # (noqa-acento)
+    assert porta.de("eventos.assinar") == [{"topicos": [
+        "conexao", "perfil.jogo", "jogo.vibracao", "jogo.gatilho", "jogo.haptica", "entradas", "botoes",
+        "movimento", "jogo.som", "microfone.nivel", "jogo.identidade", "jogo.estilo"]}]
     diario = capsys.readouterr().err
     if arquivo:
         assert "foi recusada e não vale" in diario
@@ -152,7 +152,7 @@ def test_o_topico_que_a_porta_nao_entrega_fica_fora_da_assinatura_e_vai_ao_diari
         pasta_curta: Path, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:
     porta = PortaDeMentira()
-    receita = {"formato": 1, "motor": ">=1,<2", "permissoes": ["ler:microfone.nivel", "ler:botoes"],  # (noqa-acento)
+    receita = {"formato": 1, "motor": ">=1,<2", "permissoes": ["ler:microfone.nivel", "ler:botoes"],
                "sentidos": {"voz": {"de": "microfone.nivel", "especie": "nivel", "campo": "nivel"},
                             "cruz": {"de": "botoes", "especie": "evento"}}}
     _subir(pasta_curta, porta, monkeypatch, json.dumps(receita).encode())
@@ -163,7 +163,7 @@ def test_o_topico_que_a_porta_nao_entrega_fica_fora_da_assinatura_e_vai_ao_diari
         assert not extensao.receita.universal and not extensao.receita.vazia
 
     assert asyncio.run(_rodar(pasta_curta, porta, corpo)) == 0
-    assert porta.de("eventos.assinar") == [{"topicos": ["conexao", "perfil.jogo", "botoes",  # (noqa-acento)
+    assert porta.de("eventos.assinar") == [{"topicos": ["conexao", "perfil.jogo", "botoes",
                                                        "jogo.estilo"]}]
     assert "a porta não entrega microfone.nivel" in capsys.readouterr().err
 
@@ -179,7 +179,6 @@ TAREFAS_DE_FUNDO = ("ouvir", "vigiar", "clima", "resumo", "cor", "motor")
 
 
 def _falhar_na_tarefa(nome: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Faz a tarefa ``nome`` de ``servidor.rodar`` levantar na primeira vez que chega a ela."""
     def a_tarefa() -> str:
         atual = asyncio.current_task()
         return atual.get_name() if atual is not None else ""
@@ -250,13 +249,13 @@ def _evento_que_cria(nome: str) -> dict[str, Any]:
     if nome == "respondendo":
         return {"method": "evento", "params": {
             "topico": "extensao.acao", "nome": "extensao.acao", "uniq": None,
-            "dados": {"mod": "imersao", "acao": "testar_coracao", "alvo": None, "id": "abc"}}}  # (noqa-acento)
+            "dados": {"mod": "imersao", "acao": "testar_coracao", "alvo": None, "id": "abc"}}}
     return {"method": "evento", "params": {
         "topico": "perfil.jogo", "nome": "perfil.trocou", "uniq": None,
         "dados": {"jogo": "steam_app_1", "em_cena": True, "perfil": "Jogo"}}}
 
 
-@pytest.mark.parametrize(("nome", "metodo"), [("procurando", "procurar"),  # (noqa-acento)
+@pytest.mark.parametrize(("nome", "metodo"), [("procurando", "procurar"),
                                               ("respondendo", "responder_o_teste")])
 def test_a_tarefa_que_o_jogo_ou_o_clique_criam_tambem_encerra_a_extensao_quando_cai(
         nome: str, metodo: str, pasta_curta: Path, monkeypatch: pytest.MonkeyPatch,

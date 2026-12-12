@@ -1,10 +1,3 @@
-"""O Modo imersão usa a chave «Memória neste jogo», as linhas do «Agora» e o ``@presente``.
-
-O ``jogo.memoria`` só chega ao motor com o ``memoria`` do ``perfil.trocou`` ligado, para qualquer
-receita. O estado leva as linhas (os sentidos lendo, a memória que espera a chave e o último efeito,
-com a hora) dentro do teto da porta, e os ``presentes`` da receita que vale, que mudam com ela e se
-republicam. As opções de efeito da janela só aparecem com o nome que a receita publica.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -46,7 +39,7 @@ from receita.formato import Receita, ler_receita
 DUNGEONS = "steam_app_1912410"
 QUALQUER = "steam_app_900000004"
 EFEITOS_DO_UNIVERSAL = {
-    "coracao", "alivio", "golpe_com_lado", "lado_na_luz",  # (noqa-acento)
+    "coracao", "alivio", "golpe_com_lado", "lado_na_luz",
     "luz_do_dano", "cor_do_dano",
     "susto_no_alto_falante", "susto_no_tato", "intervalo_do_susto", "impacto_nos_gatilhos",
     "clima", "peso_da_mira"}
@@ -78,13 +71,13 @@ def _trocou(jogo: str | None, memoria: bool) -> dict[str, Any]:
 def _que_le_a_memoria() -> Receita:
     return ler_receita(json.dumps({
         "formato": 1, "motor": ">=1,<2", "jogo": {"chave": QUALQUER, "leitura_de_memoria": "pede"},
-        "permissoes": ["ler:jogo.vibracao", "ler:jogo.memoria"],  # (noqa-acento)
-        "entradas": {"tranco": {"rotulo": "Tranco", "tipo": "ligado", "padrao": True}},  # (noqa-acento)
+        "permissoes": ["ler:jogo.vibracao", "ler:jogo.memoria"],
+        "entradas": {"tranco": {"rotulo": "Tranco", "tipo": "ligado", "padrao": True}},
         "sentidos": {
             "rumble": {"de": "jogo.vibracao", "especie": "nivel", "campo": "pedido.1",
                        "escala": [0, 255]},
             "vida_lida": {"de": "jogo.memoria", "especie": "nivel", "escala": [0, 100],
-                          "leitura": {"tipo": "i32", "modulo": "jogo",  # (noqa-acento)
+                          "leitura": {"tipo": "i32", "modulo": "jogo",
                                       "base": "0x40000"}}},
         "estados": {"vida_baixa": {"quando": "vida_lida < 0.3"}},
         "efeitos": {"tranco": {"canal": "motor", "forca": 1.0, "lado": "esquerdo"}},
@@ -128,8 +121,6 @@ def test_a_memoria_chega_ao_motor_so_com_a_chave_do_hefesto_ligada() -> None:
 
 
 def test_o_estado_leva_as_linhas_no_teto_da_porta_e_os_presentes_da_receita() -> None:
-    """A faixa do alto (16/11/2026): as linhas dizem o ajuste que vale, e o que cada sentido lê
-    vai nas leituras, não numa linha «Lendo»; o último efeito é o que a porta viu chegar."""
     porta = _Porta()
     extensao = servidor.Extensao(porta, servidor.carregar_o_universal())  # type: ignore[arg-type]
     extensao.relogio = lambda: time.mktime((2026, 11, 2, 21, 4, 5, 0, 0, -1))
@@ -180,7 +171,7 @@ def test_o_ultimo_efeito_vale_para_qualquer_controle_de_p1_a_p4() -> None:
     extensao = servidor.Extensao(_Porta(), servidor.carregar_o_universal())  # type: ignore[arg-type]
     extensao.relogio = lambda: 40.0
     controles = [UM, DOIS, TRES, QUATRO]
-    pedidos = [Pedido(uniq, "haptica", "-", "coracao", 0.6, 0, 100.0 * n, 0)  # (noqa-acento)
+    pedidos = [Pedido(uniq, "haptica", "-", "coracao", 0.6, 0, 100.0 * n, 0)
                for n, uniq in enumerate(controles[:3], 1)]
     pedidos.append(Pedido(controles[3], "gatilho", "direito", "impacto_nos_gatilhos", 0.7, 0,
                           900.0, 4))
@@ -249,7 +240,7 @@ def test_a_janela_mostra_so_o_efeito_que_a_receita_tem_e_a_chave_da_memoria() ->
     memoria = [o for o in lido.opcoes if o.tipo == "memoria"]
     assert [(o.id, o.grupo, o.padrao) for o in memoria] == [("memoria", "Sentir", None)]
     assert "linhas" in _manifesto()["agora"]
-    padroes = {o["id"]: o["padrao"] for o in _manifesto()["opcoes"] if "padrao" in o}  # (noqa-acento)
+    padroes = {o["id"]: o["padrao"] for o in _manifesto()["opcoes"] if "padrao" in o}
 
     def efeitos(presentes: list[str], valores: dict[str, Any] = padroes) -> set[str]:
         return set(opcoes_do_hefesto.aparecem(lido, valores, presentes)) & EFEITOS_DO_UNIVERSAL
@@ -270,7 +261,7 @@ def test_a_janela_mostra_so_o_efeito_que_a_receita_tem_e_a_chave_da_memoria() ->
 
 
 def test_o_nome_de_cada_canal_no_agora_e_o_rotulo_da_chave_dele() -> None:
-    rotulos = {o["id"]: o["rotulo"] for o in _manifesto()["opcoes"]}  # (noqa-acento)
+    rotulos = {o["id"]: o["rotulo"] for o in _manifesto()["opcoes"]}
     for canal, rotulo in servidor.ROTULOS_DOS_CANAIS.items():
         assert rotulos.get(f"canal_{canal}", rotulos["peso_da_mira"]) == rotulo
 
@@ -325,7 +316,6 @@ PEDIDOS_QUE_A_PORTA_RECUSA: list[tuple[dict[str, Any], frozenset[str] | None]] =
 @pytest.mark.parametrize(("params", "permissoes"), PEDIDOS_QUE_A_PORTA_RECUSA)
 def test_a_porta_de_mentira_recusa_com_o_codigo_e_a_frase_do_assinar_de_verdade(
         params: dict[str, Any], permissoes: frozenset[str] | None) -> None:
-    """O ``Porta._assinar`` do Hefesto e a porta de mentira, lado a lado, no mesmo pedido."""
     porta = _porta_ou_pular()
     vale = PERMISSOES_DO_MANIFESTO | {"ler:jogo.tela"} if permissoes is None else permissoes
     con = SimpleNamespace(sessao=SimpleNamespace(permissoes=vale), quer_os_dedos=False)
@@ -377,8 +367,6 @@ def _curto() -> Path:
 
 
 def test_a_extensao_assina_no_socket_na_lingua_que_a_porta_confere() -> None:
-    """A ``Extensao`` de verdade fala com a porta de mentira por socket: o que a porta do Hefesto
-    recusaria, a de mentira recusa; a receita que lê memória e tela passa."""
     from test_a_receita_assina_na_lingua_da_porta import RECEITA
 
     porta_do_hefesto = _porta_ou_pular()

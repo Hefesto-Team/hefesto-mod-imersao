@@ -1,11 +1,3 @@
-"""O universal com sinais gravados: os efeitos certos, no canal e no lado certos, e o mais forte.
-
-Cada prova é uma linha do tempo sintética dos tópicos que a porta entrega (``jogo.som``,
-``jogo.vibracao``, ``microfone.nivel``, ``entradas``, ``movimento``, ``jogo.haptica`` e
-``jogo.gatilho``), corrida tique a tique no relógio das provas. O tato vivo de mentira guarda o
-nível que o jogo pede em cada canal e recusa com ``-32011`` o pedido que não passa dele, como a
-regra do mais forte da porta.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -78,8 +70,6 @@ def _forca_do_trigger(modo: str, params: list[int]) -> float:
 
 
 class TatoVivoDeMentira(EscritasDeMentira):
-    """A porta com a regra do mais forte: o pedido que não passa do jogo recebe o ``-32011``."""
-
     def __init__(self, **porta: bool) -> None:
         super().__init__(**porta)
         self.jogo: dict[tuple[str, str, str], float] = {}
@@ -149,7 +139,7 @@ def test_o_universal_vale_no_formato_1_le_os_seis_sentidos_e_nasce_sem_o_lado_na
     assert receita.universal and not receita.vazia
     lidos = {s["de"] for s in receita.secao("sentidos").values()}
     assert lidos == set(TOPICOS_DOS_SENTIDOS)
-    assert receita.secao("entradas")["lado_na_luz"]["padrao"] is False  # (noqa-acento)
+    assert receita.secao("entradas")["lado_na_luz"]["padrao"] is False
     assert "jogo" not in receita.dados
     bruto = json.loads(servidor.ARQUIVO_DO_UNIVERSAL.read_text(encoding="utf-8"))
     assert ler_receita(json.dumps(bruto)).dados == receita.dados
@@ -183,7 +173,7 @@ def test_o_silencio_longo_acelera_o_coracao_e_o_barulho_subito_o_acalma() -> Non
     linha += [(36_000, microfone(UM, 0.8)), (36_500, microfone(UM, 0.02))]
     _correr(motor, porta, 42_000, linha)
     coracao = [(t, p["bpm"], p["forca"]) for t, p in porta.de("haptica.tocar")
-               if p["id"] == "coracao" and p["forca"] > 0]  # (noqa-acento)
+               if p["id"] == "coracao" and p["forca"] > 0]
     assert coracao and 11_000 < coracao[0][0] < 14_000
     cedo = [b for t, b, _ in coracao if t < 16_000]
     tarde = [b for t, b, _ in coracao if 30_000 < t < 36_000]
@@ -198,7 +188,7 @@ def test_o_controle_largado_na_mesa_com_silencio_nao_liga_o_coracao() -> None:
     for nome, mao in (("na_mesa", []), ("na_mao", na_mao(UM, 40_000))):
         motor, porta = _universal(), EscritasDeMentira(com_haptica=True)
         _correr(motor, porta, 40_000, silencio + mao)
-        coracoes[nome] = [t for t, p in porta.de("haptica.tocar") if p["forca"] > 0]  # (noqa-acento)
+        coracoes[nome] = [t for t, p in porta.de("haptica.tocar") if p["forca"] > 0]
     assert coracoes["na_mao"] and not coracoes["na_mesa"]
 
 
@@ -208,7 +198,7 @@ def test_o_microfone_mudo_nao_e_silencio() -> None:
         linha = [(t, microfone(UM, 0.0, mudo)) for t in range(0, 40_000, 500)]
         motor, porta = _universal(), EscritasDeMentira(com_haptica=True)
         _correr(motor, porta, 40_000, linha + na_mao(UM, 40_000))
-        coracoes[mudo] = [t for t, p in porta.de("haptica.tocar") if p["forca"] > 0]  # (noqa-acento)
+        coracoes[mudo] = [t for t, p in porta.de("haptica.tocar") if p["forca"] > 0]
     assert coracoes[False] and not coracoes[True]
 
 
@@ -274,11 +264,11 @@ def test_a_haptica_do_jogo_mais_forte_cala_o_coracao_e_a_mais_fraca_deixa_ele_na
         motor, porta = _universal(), TatoVivoDeMentira(com_haptica=True)
         _correr(motor, porta, 30_000, linha + jogo)
         resultados[nome] = [p for t, p in porta.de("haptica.tocar")
-                            if t >= 20_100 and p["id"] == "coracao" and p["forca"] > 0]  # (noqa-acento)
+                            if t >= 20_100 and p["id"] == "coracao" and p["forca"] > 0]
     assert not resultados["forte"]
     assert resultados["fraca"] and {p["lado"] for p in resultados["fraca"]} == {
         "esquerdo", "direito"}
-    assert all(0.35 <= p["forca"] <= 0.8 for p in resultados["fraca"])  # (noqa-acento)
+    assert all(0.35 <= p["forca"] <= 0.8 for p in resultados["fraca"])
 
 
 def test_o_impacto_do_golpe_so_troca_o_gatilho_quando_passa_do_gatilho_do_jogo() -> None:
@@ -327,7 +317,7 @@ def test_o_coracao_que_a_extensao_toca_nao_cega_o_giro_entre_os_golpes(com_hapti
     motor, porta = _universal(), EscritasDeMentira(com_haptica=com_haptica)
     _correr(motor, porta, 30_000, linha)
     if com_haptica:
-        coracao = [t for t, p in porta.de("haptica.tocar") if p["forca"] > 0]  # (noqa-acento)
+        coracao = [t for t, p in porta.de("haptica.tocar") if p["forca"] > 0]
     else:
         coracao = [t for t, p in porta.de("vibracao.set") if p["forte"] or p["fraco"]]
     assert coracao and coracao[0] < 4000
@@ -338,7 +328,7 @@ def test_o_padrao_que_a_extensao_toca_so_conta_como_vibrando_nos_golpes_dele() -
     linha = [(t, rumble(UM, v)) for b in (1000, 1800, 2600, 3400) for t, v in ((b, 120), (b + 80, 0))]
     motor = _universal()
     _correr(motor, EscritasDeMentira(com_haptica=True), 4000, linha)
-    assert any(p.canal == "haptica" and p.forca > 0 for p in motor.vencedores.values())  # (noqa-acento)
+    assert any(p.canal == "haptica" and p.forca > 0 for p in motor.vencedores.values())
     instantes = {motor.vibrando(t) for t in range(4000, 6000, 10)}
     assert instantes == {frozenset(), frozenset({UM})}
 
@@ -350,8 +340,8 @@ def test_o_susto_toca_o_recorte_do_proprio_jogo_pelo_t_do_estalo_e_cala_sem_o_so
     _correr(motor, porta, 19_000, linha)
     assert [p for _, p in porta.de("som.tocar")] == [
         {"uniq": UM, "som": "recorte", "volume": 1.0, "t": 1234.5, "dura_s": 0.3}]
-    assert [p["id"] for _, p in porta.de("haptica.tocar")  # (noqa-acento)
-            if p["id"] == "susto"]  # (noqa-acento)
+    assert [p["id"] for _, p in porta.de("haptica.tocar")
+            if p["id"] == "susto"]
     motor, porta = _universal(), EscritasDeMentira(com_haptica=True)
     saida, diario = _correr(motor, porta, 19_000, linha)
     assert not porta.de("som.tocar") and saida.sem_som
@@ -373,8 +363,8 @@ def test_sem_a_porta_das_luzes_de_jogador_o_lado_na_luz_se_cala_e_o_motor_segue(
 
 
 def test_ler_um_sentido_universal_pede_a_permissao_de_cada_origem_dele() -> None:
-    permissoes = ["ler:botoes", "ler:jogo.vibracao"]  # (noqa-acento)
-    receita = {"formato": 1, "motor": ">=1,<2", "permissoes": permissoes,  # (noqa-acento)
+    permissoes = ["ler:botoes", "ler:jogo.vibracao"]
+    receita = {"formato": 1, "motor": ">=1,<2", "permissoes": permissoes,
                "sentidos": {"golpe": {"de": "sentido.golpe", "especie": "evento", "nome": "dado"}}}
     with pytest.raises(ReceitaRecusada, match="sem declarar «ler:entradas»"):
         ler_receita(json.dumps(receita))

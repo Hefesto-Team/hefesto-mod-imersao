@@ -1,14 +1,3 @@
-"""A janela do Modo imersão sem a coluna «Agora»: a faixa do alto e o que cada sentido lê.
-
-A extensão publica, no ``acessorios.estado``, a ``situacao`` (esperando um jogo, tocando com o nome
-do jogo, ou calado com o motivo) e as ``leituras`` de cada sentido, de 0 a 100, que a janela
-desenha ao lado da chave dele. A escolha da «Receita» de antes vira a do «Ajuste» de mesmo
-sentido, e o «O golpe vai para» sai do arquivo.
-
-MORDIDAS: tirar a frase do calado em ``Extensao.situacao`` reprova o motivo da recusa; ler o
-medidor sem a meia-vida reprova a queda; tirar a troca do ``migrar`` devolve a escolha dela ao
-padrão.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -84,8 +73,6 @@ def _aceito(estado: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_o_medidor_do_som_sobe_com_o_som_do_jogo_cai_com_o_tempo_e_zera_desligado() -> None:
-    """Os sentidos mostram o que leem: o estalo de 0,8 põe o som em 80, a meia-vida o derruba, e
-    o sentido desligado na janela fica em zero."""
     extensao, relogio = _extensao(_evento(som("esquerdo", 0.8, 0.2)),
                                   _evento(microfone(UM, 0.3)), _evento(rumble(DOIS, 255)),
                                   _evento(entradas(UM, 128)))
@@ -111,7 +98,6 @@ def test_o_microfone_mudo_le_zero() -> None:
 
 
 def test_a_faixa_espera_um_jogo_e_toca_com_o_nome_do_jogo() -> None:
-    """A faixa do alto: sem jogo em cena, esperando; com ele, tocando, com o nome do perfil."""
     extensao, _ = _extensao()
     assert extensao.situacao() == {"estado": "esperando", "frase": None}
     asyncio.run(extensao.ao_evento(_jogo()))
@@ -122,8 +108,6 @@ def test_a_faixa_espera_um_jogo_e_toca_com_o_nome_do_jogo() -> None:
 
 
 def test_a_faixa_diz_o_motivo_do_calado() -> None:
-    """Calado com o motivo: a intensidade em zero, nenhum controle que sente, ou a porta que
-    recusa cada controle que sente, com a frase dela."""
     extensao, relogio = _extensao(_jogo())
     extensao.motor.opcoes[ajustes.FORCA] = 0
     assert extensao.situacao() == {"estado": "calado", "frase": servidor.CALADO_SEM_INTENSIDADE}
@@ -152,7 +136,6 @@ def test_so_um_controle_recusado_segue_tocando_e_a_linha_diz_quem_nao_recebe() -
 
 
 def test_a_tensao_da_cena_em_palavras_so_no_terror() -> None:
-    """A «Tensão da cena» em palavras, só no estilo Terror; o número de 0 a 10 não vai à tela."""
     assert [servidor.tensao_da_cena(c, 6) for c in (0, 2, 4, 6, 8, 9)] == [
         "Calma", "Calma", "Atenta", "Tensa", "Tensa", "Pânico"]
     extensao, _ = _extensao(_jogo())
@@ -165,8 +148,6 @@ def test_a_tensao_da_cena_em_palavras_so_no_terror() -> None:
 
 def test_a_escolha_de_antes_da_receita_vira_a_do_ajuste_e_o_golpe_para_quem_sai(
         tmp_path: Path) -> None:
-    """O «Ajuste» (Automático, Sempre o universal) no lugar da «Receita»: a escolha de antes
-    não se perde, e o «O golpe vai para» sai do arquivo."""
     arquivo = tmp_path / ajustes.ARQUIVO_DAS_OPCOES
     for antes, depois in (("Universal", ajustes.SEMPRE_O_UNIVERSAL),
                           ("Pelo jogo", ajustes.AUTOMATICO)):

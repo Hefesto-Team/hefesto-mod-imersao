@@ -1,6 +1,3 @@
-"""A receita do jogo entra quando o jogo abre: o ``perfil.jogo`` escolhe a receita, a de quem joga
-vence a estudada, o jogo sem receita e o jogo fechado ficam no universal, a troca devolve ao jogo o
-que a receita velha escrevia, e as entradas da receita são opções da janela."""
 from __future__ import annotations
 
 import asyncio
@@ -29,8 +26,8 @@ OUTRO = "steam_app_900000002"
 def _forte(chave: str | None, forca: float = 0.5) -> dict[str, Any]:
     receita: dict[str, Any] = {
         "formato": 1, "motor": ">=1,<2",
-        "entradas": {"forca": {"rotulo": "Força", "tipo": "deslizante", "minimo": 0, "maximo": 1,  # (noqa-acento)
-                               "padrao": forca}},  # (noqa-acento)
+        "entradas": {"forca": {"rotulo": "Força", "tipo": "deslizante", "minimo": 0, "maximo": 1,
+                               "padrao": forca}},
         "efeitos": {"tranco": {"canal": "motor", "forca": "$forca", "lado": "esquerdo"}},
         "regras": [{"quando": "$forca > 0", "entao": "tranco"}],
     }
@@ -200,10 +197,10 @@ def test_a_receita_recusada_nao_vale_e_o_diario_diz_a_linha(
 
 def test_toda_entrada_das_receitas_da_extensao_e_uma_opcao_da_janela() -> None:
     manifesto = json.loads((RAIZ / "hefesto-mod.json").read_text(encoding="utf-8"))
-    opcoes = {o["id"]: o for o in manifesto["opcoes"]}  # (noqa-acento)
+    opcoes = {o["id"]: o for o in manifesto["opcoes"]}
     assert opcoes["receita"]["escolhas"] == ["Automático", "Sempre o universal"]
     assert "linhas" in manifesto["agora"] and "publicar:acessorios.estado" in manifesto[
-        "permissoes"]  # (noqa-acento)
+        "permissoes"]
     arquivos = [RAIZ / "receitas" / "universal.json",
                 *sorted((RAIZ / "receitas" / "estudadas").glob("*.json"))]
     for arquivo in arquivos:
@@ -211,10 +208,10 @@ def test_toda_entrada_das_receitas_da_extensao_e_uma_opcao_da_janela() -> None:
             opcao = opcoes.get(ident)
             assert opcao is not None, f"{arquivo.name}: a entrada {ident} não é opção"
             assert opcao["tipo"] == entrada["tipo"]
-            assert opcao["padrao"] == entrada["padrao"]  # (noqa-acento)
+            assert opcao["padrao"] == entrada["padrao"]
             if entrada["tipo"] == "deslizante":
-                assert (opcao["minimo"], opcao["maximo"]) == (entrada["minimo"],  # (noqa-acento)
-                                                              entrada["maximo"])  # (noqa-acento)
+                assert (opcao["minimo"], opcao["maximo"]) == (entrada["minimo"],
+                                                              entrada["maximo"])
 
 
 def test_a_saida_nao_espera_a_procura_da_comunidade_na_rede_lenta(

@@ -1,10 +1,3 @@
-"""O catálogo dos efeitos: os padrões PCM da háptica, a tradução do gatilho e a força de cada canal.
-
-O coração e o susto são padrões de onda, não parâmetros de pad: cada padrão é uma lista de golpes
-(início, duração, frequência e amplitude), de que saem as amostras PCM para os atuadores e o
-envelope que o motor de vibração imita quando a porta ainda não toca háptica. O gatilho fala os
-sete modos do console e sai pelos nomes do ``trigger.set`` do Hefesto.
-"""
 from __future__ import annotations
 
 import math
@@ -54,13 +47,11 @@ TIPOS_DA_VIBRACAO: dict[str, str] = {
 }
 CONTINUO = "Contínuo"
 _ID_DE_ANTES: dict[tuple[str, bool], str] = {
-    ("batida", True): "coracao", ("pancada", False): "susto", ("estalo", False): "estalo",  # (noqa-acento)
+    ("batida", True): "coracao", ("pancada", False): "susto", ("estalo", False): "estalo",
 }
 
 
 def id_do_padrao(forma: str, repete: bool) -> str:
-    """O ``id`` do padrão na porta: a forma, que se repete ou toca uma vez; as três de antes da
-    0.5.1 guardam o ``id`` delas."""
     return _ID_DE_ANTES.get((forma, repete), f"{forma}_{'ritmo' if repete else 'uma_vez'}")
 
 
@@ -71,27 +62,21 @@ PADROES: dict[str, Padrao] = {
 
 
 def uma_vez(nome: str) -> str:
-    """O padrão que toca a forma de ``nome`` uma vez só."""
     forma = next((f for f in FORMAS if id_do_padrao(f, True) == nome), None)
     return id_do_padrao(forma, False) if forma else nome
 
 
 def padrao_do_tipo(tipo: str | None, base: str) -> str:
-    """O padrão que toca: o ``tipo`` escolhido na forma dele, repetindo como o ``base`` repete;
-    sem tipo conhecido, o ``base``."""
     forma = TIPOS_DA_VIBRACAO.get(tipo or "")
     return id_do_padrao(forma, PADROES[base].repete) if forma else base
 
 
 def padrao_do_golpe(tipo: str | None) -> str | None:
-    """O padrão que o motor desenha no golpe, uma vez; ``None`` no «Contínuo», o golpe de antes."""
     forma = TIPOS_DA_VIBRACAO.get(tipo or "")
     return id_do_padrao(forma, False) if forma else None
 
 
 def padrao(nome: str, dura_ms: float | None = None) -> Padrao:
-    """O padrão do catálogo; o que não se repete, com ``dura_ms``, tem os golpes escalados até ela,
-    com a mesma forma."""
     base = PADROES[nome]
     if dura_ms is None or base.repete:
         return base
@@ -104,7 +89,6 @@ def padrao(nome: str, dura_ms: float | None = None) -> Padrao:
 
 
 def golpes(escolhido: Padrao) -> list[list[float]]:
-    """Os golpes como o ``haptica.registrar`` os pede."""
     return [[round(g.inicio_ms, 3), round(g.dura_ms, 3), g.frequencia_hz, g.amplitude]
             for g in escolhido.golpes]
 
@@ -120,7 +104,6 @@ def _posicao(padrao: Padrao, decorrido_ms: float, bpm: float) -> float | None:
 
 def envelope(nome: str, decorrido_ms: float, bpm: float = BPM_PADRAO,
              dura_ms: float | None = None) -> float:
-    """A amplitude (0 a 1) do padrão naquele instante: o que o motor imita sem a háptica."""
     escolhido = padrao(nome, dura_ms)
     posicao = _posicao(escolhido, decorrido_ms, bpm)
     if posicao is None:
@@ -131,7 +114,6 @@ def envelope(nome: str, decorrido_ms: float, bpm: float = BPM_PADRAO,
 
 def pcm(nome: str, dura_ms: float, bpm: float = BPM_PADRAO, forca: float = 1.0,
         taxa: int = TAXA_DO_PCM, escala_ms: float | None = None) -> array[int]:
-    """As amostras PCM de 16 bits do padrão, por ``dura_ms``: cada golpe é uma senoide que cai."""
     escolhido = padrao(nome, escala_ms)
     total = int(taxa * dura_ms / 1000)
     saida = array("h", bytes(2 * total))
@@ -154,21 +136,20 @@ def _byte_da_forca(forca: int) -> int:
 
 
 def para_o_trigger_set(efeito: dict[str, Any]) -> tuple[str, list[int]]:
-    """O nome e os parâmetros do ``trigger.set`` para um efeito de gatilho já validado."""
     modo = efeito["modo"]
-    if modo == "resistencia":  # (noqa-acento)
+    if modo == "resistencia":
         return "Feedback", [efeito["posicao"], efeito["forca"]]
     if modo == "arma":
         return "Weapon", [efeito["inicio"], efeito["fim"], _byte_da_forca(efeito["forca"])]
     if modo == "vibracao":
-        return "Vibration", [efeito["posicao"], efeito["amplitude"], efeito["frequencia"]]  # (noqa-acento)
+        return "Vibration", [efeito["posicao"], efeito["amplitude"], efeito["frequencia"]]
     if modo == "resistencia_por_zona":
         return "MultiPositionFeedback", list(efeito["forcas"])
     if modo == "rampa":
         return "SlopeFeedback", [efeito["inicio"], efeito["fim"], efeito["forca_inicio"],
                                  efeito["forca_fim"]]
     if modo == "vibracao_por_zona":
-        return "MultiPositionVibration", [efeito["frequencia"], *efeito["amplitudes"]]  # (noqa-acento)
+        return "MultiPositionVibration", [efeito["frequencia"], *efeito["amplitudes"]]
     return "Off", []
 
 
@@ -189,16 +170,12 @@ TIPOS_DO_GATILHO: dict[str, Callable[[int], tuple[str, list[int]]]] = {
 }
 SOLTO = "Solto"
 _TIPO_DO_MODO = {
-    "vibracao": "Vibração", "arma": "Disparo", "rampa": "Rampa de força",  # (noqa-acento)
-    "resistencia_por_zona": "Curva de força", "vibracao_por_zona": "Vibração por posição",  # (noqa-acento)
+    "vibracao": "Vibração", "arma": "Disparo", "rampa": "Rampa de força",
+    "resistencia_por_zona": "Curva de força", "vibracao_por_zona": "Vibração por posição",
 }
 
 
 def trigger_do_tipo(tipo: str | None, efeito: dict[str, Any]) -> tuple[str, list[int]] | None:
-    """O ``trigger.set`` do ``tipo`` escolhido, na força do ``efeito`` (de 1 a 8); ``None`` sem
-    tipo conhecido, no modo ``desliga`` (que não toca nada) ou quando o tipo é o modo do próprio
-    efeito, que segue como a receita o diz.
-    O :data:`SOLTO` não é tipo de ``trigger.set``: quem o escolhe não pede o gatilho."""
     fabrica = TIPOS_DO_GATILHO.get(tipo or "")
     if fabrica is None or efeito["modo"] == "desliga" or _TIPO_DO_MODO.get(efeito["modo"]) == tipo:
         return None
@@ -208,9 +185,8 @@ def trigger_do_tipo(tipo: str | None, efeito: dict[str, Any]) -> tuple[str, list
 
 
 def forca_do_gatilho(efeito: dict[str, Any]) -> float:
-    """A força máxima do modo, de 0 a 1: a medida do «mais forte» no gatilho."""
     modo = efeito["modo"]
-    if modo in ("resistencia", "arma"):  # (noqa-acento)
+    if modo in ("resistencia", "arma"):
         bruto = efeito["forca"]
     elif modo == "vibracao":
         bruto = efeito["amplitude"]
@@ -230,7 +206,6 @@ def rgb(cor: str) -> list[int]:
 
 
 def forca_da_luz(cor: str, brilho: float) -> float:
-    """O canal mais aceso vezes o brilho, de 0 a 1."""
     return max(rgb(cor)) / 255 * brilho
 
 
@@ -239,8 +214,6 @@ _ZONAS_DO_GATILHO = ("forcas", "amplitudes")
 
 
 def gatilho_na_escala(efeito: dict[str, Any], escala: float) -> dict[str, Any]:
-    """O efeito de gatilho com as forças vezes ``escala`` (a Força da janela); a força que o modo
-    exige fica em 1 no mínimo, e a zona vazia segue vazia."""
     if escala >= 1.0:
         return efeito
     novo = dict(efeito)

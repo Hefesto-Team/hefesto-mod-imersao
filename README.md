@@ -191,3 +191,7 @@ python -m pytest -q testes/
 ```
 
 Rodam sem controle, sem daemon e sem rede: a porta é de mentira, num socket próprio.
+
+## Licença
+
+GPL-3.0-or-later, em [LICENSE](LICENSE).

@@ -1,4 +1,3 @@
-"""O formato 1 da receita: as válidas passam, as inválidas recusam com a linha do erro."""
 from __future__ import annotations
 
 import json
@@ -33,7 +32,7 @@ def test_a_receita_completa_passa_e_ordena_os_derivados_antes_dos_estados() -> N
     receita = ler_receita((RECEITAS / "completa.json").read_bytes())
     assert not receita.vazia
     ordem = receita.ordem
-    assert ordem.index("tensao") < ordem.index("perigo_total") < ordem.index("perigo")  # (noqa-acento)
+    assert ordem.index("tensao") < ordem.index("perigo_total") < ordem.index("perigo")
     assert ordem.index("vida_baixa") < ordem.index("perigo")
 
 
@@ -78,7 +77,7 @@ def test_65_kb_recusa_antes_de_ler_e_64_kb_passam() -> None:
     ("topo", _base(autor="x")),
     ("jogo", _base(jogo={"chave": "steam_app_1", "loja": "x"})),
     ("builds", _base(jogo={"builds": {"steam_buildid": ["1", "2"], "gog": "3"}})),
-    ("entrada", _base(entradas={"f": {"rotulo": "F", "tipo": "ligado", "padrao": True,  # (noqa-acento)
+    ("entrada", _base(entradas={"f": {"rotulo": "F", "tipo": "ligado", "padrao": True,
                                       "cor": "#fff"}})),
     ("sentido", _base(permissoes=["ler:botoes"],
                       sentidos={"x": {"de": "botoes", "especie": "evento", "taxa_hz": 1}})),
@@ -119,7 +118,7 @@ def test_a_expressao_tem_teto_de_tamanho_e_de_nos() -> None:
     (_base(sentidos={"x": {"de": "botoes", "especie": "evento"}}), "sem declarar «ler:botoes»"),
     (_base(jogo={"leitura_de_memoria": "nunca"}, permissoes=["ler:jogo.memoria"],
            sentidos={"v": {"de": "jogo.memoria", "especie": "nivel",
-                           "leitura": {"tipo": "f32", "modulo": "a.exe", "base": "0x10"}}}),  # (noqa-acento)
+                           "leitura": {"tipo": "f32", "modulo": "a.exe", "base": "0x10"}}}),
      "só «pede» lê"),
     (_base(permissoes=["ler:jogo.som"], sentidos={"s": {"de": "jogo.som", "especie": "evento"}},
            efeitos={"m": {"canal": "motor", "forca": 1}},
@@ -144,16 +143,16 @@ def _gatilhos_validos() -> list[dict[str, Any]]:
     base = {"canal": "gatilho", "lado": "r2"}
     return [{**base, **m} for m in (
         {"modo": "desliga"},
-        {"modo": "resistencia", "posicao": 0, "forca": 1},  # (noqa-acento)
-        {"modo": "resistencia", "posicao": 9, "forca": 8},  # (noqa-acento)
+        {"modo": "resistencia", "posicao": 0, "forca": 1},
+        {"modo": "resistencia", "posicao": 9, "forca": 8},
         {"modo": "arma", "inicio": 2, "fim": 3, "forca": 1},
         {"modo": "arma", "inicio": 7, "fim": 8, "forca": 8},
-        {"modo": "vibracao", "posicao": 9, "amplitude": 8, "frequencia": 255},  # (noqa-acento)
-        {"modo": "vibracao", "posicao": 0, "amplitude": 1, "frequencia": 1},  # (noqa-acento)
+        {"modo": "vibracao", "posicao": 9, "amplitude": 8, "frequencia": 255},
+        {"modo": "vibracao", "posicao": 0, "amplitude": 1, "frequencia": 1},
         {"modo": "resistencia_por_zona", "forcas": [0, 0, 0, 0, 0, 0, 0, 0, 0, 8]},
         {"modo": "rampa", "inicio": 0, "fim": 1, "forca_inicio": 1, "forca_fim": 8},
         {"modo": "rampa", "inicio": 8, "fim": 9, "forca_inicio": 8, "forca_fim": 1},
-        {"modo": "vibracao_por_zona", "frequencia": 1, "amplitudes": [8] + [0] * 9},  # (noqa-acento)
+        {"modo": "vibracao_por_zona", "frequencia": 1, "amplitudes": [8] + [0] * 9},
     )]
 
 
@@ -165,7 +164,7 @@ def test_os_sete_modos_do_gatilho_passam_nas_pontas_da_faixa() -> None:
 @pytest.mark.parametrize(("mudanca", "trecho"), [
     ({"modo": "arma", "inicio": 8, "fim": 9, "forca": 1}, "fora da faixa de 2 a 7"),
     ({"modo": "arma", "inicio": 2, "fim": 9, "forca": 1}, "fora da faixa de 3 a 8"),
-    ({"modo": "resistencia", "posicao": 10, "forca": 1}, "fora da faixa de 0 a 9"),  # (noqa-acento)
+    ({"modo": "resistencia", "posicao": 10, "forca": 1}, "fora da faixa de 0 a 9"),
     ({"modo": "resistencia_por_zona", "forcas": [9] + [0] * 9}, "fora da faixa de 0 a 8"),
     ({"modo": "resistencia_por_zona", "forcas": [0] * 10}, "use o modo «desliga»"),
     ({"modo": "resistencia_por_zona", "forcas": [1] * 9}, "exatamente 10"),
@@ -173,9 +172,9 @@ def test_os_sete_modos_do_gatilho_passam_nas_pontas_da_faixa() -> None:
      "fora da faixa de 0 a 8"),
     ({"modo": "rampa", "inicio": 5, "fim": 5, "forca_inicio": 1, "forca_fim": 1},
      "tem de passar do início"),
-    ({"modo": "vibracao_por_zona", "frequencia": 0, "amplitudes": [1] * 10},  # (noqa-acento)
+    ({"modo": "vibracao_por_zona", "frequencia": 0, "amplitudes": [1] * 10},
      "a frequência 0 desliga o gatilho"),
-    ({"modo": "vibracao", "posicao": 0, "amplitude": 1, "frequencia": 256},  # (noqa-acento)
+    ({"modo": "vibracao", "posicao": 0, "amplitude": 1, "frequencia": 256},
      "fora da faixa de 0 a 255"),
     ({"modo": "turbo"}, "«modo» pede um de"),
 ])
@@ -202,11 +201,11 @@ def test_o_aninhamento_fundo_e_o_numero_sem_fim_recusam_com_a_linha() -> None:
 
 
 _EFEITO_LUZ = {"a": {"canal": "luz", "cor": "#ff0000"}}
-_ENTRADA_ESCOLHA = {"rotulo": "R", "tipo": "escolha", "padrao": "a"}  # (noqa-acento)
+_ENTRADA_ESCOLHA = {"rotulo": "R", "tipo": "escolha", "padrao": "a"}
 
 
 @pytest.mark.parametrize(("onde", "mais"), [
-    ("permissoes", {"permissoes": [{}]}),  # (noqa-acento)
+    ("permissoes", {"permissoes": [{}]}),
     ("entao", {"efeitos": _EFEITO_LUZ, "regras": [{"quando": "1", "entao": [["a"]]}]}),
     ("escolhas", {"entradas": {"x": {**_ENTRADA_ESCOLHA, "escolhas": [[1]]}}}),
     ("janela", {"jogo": {"janela": [{}]}}),
@@ -219,8 +218,6 @@ _ENTRADA_ESCOLHA = {"rotulo": "R", "tipo": "escolha", "padrao": "a"}  # (noqa-ac
 ])
 def test_o_item_que_nao_e_do_tipo_recusa_com_a_linha_e_nao_levanta_outra_coisa(
         onde: str, mais: dict[str, Any]) -> None:
-    """As oito entradas do fuzz da auditoria: cada uma levantava ``TypeError`` ao entrar como chave
-    de conjunto ou de dicionário; agora a recusa tem a linha do item torto."""
     recusa = _recusa(json.dumps(_base(**mais), indent=1))
     assert recusa.linha > 1, (onde, str(recusa))
     assert str(recusa).startswith(f"linha {recusa.linha}: "), (onde, str(recusa))
@@ -241,7 +238,6 @@ def test_a_excecao_de_dentro_do_validador_sai_como_receita_recusada(
 
 def test_a_receita_torta_no_disco_deixa_o_universal_e_vai_ao_diario(
         tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """O arquivo escrito à mão que quebra o validador por dentro não derruba a biblioteca."""
     import servidor
     from receita import formato
     from receita.biblioteca import Biblioteca
@@ -271,7 +267,7 @@ def test_a_receita_torta_no_disco_deixa_o_universal_e_vai_ao_diario(
     ("id", {"efeitos": {"x\n": {"canal": "luz", "cor": "#ff0000"}}}),
     ("cor", {"efeitos": {"a": {"canal": "luz", "cor": "#ff0000\n"}}}),
     ("build", {"jogo": {"builds": {"steam_buildid": ["1\n", "2"]}}}),
-    ("entrada de cor", {"entradas": {"c": {"rotulo": "C", "tipo": "cor", "padrao": "#ff0000\n"}}}),  # (noqa-acento)
+    ("entrada de cor", {"entradas": {"c": {"rotulo": "C", "tipo": "cor", "padrao": "#ff0000\n"}}}),
 ])
 def test_a_forma_fechada_nao_aceita_a_quebra_de_linha_no_fim(
         onde: str, mais: dict[str, Any]) -> None:
@@ -286,7 +282,7 @@ def test_o_gatilho_desliga_com_tipo_recusa_e_o_motor_nao_toca() -> None:
     assert recusa.linha == 9 and "o modo «desliga» não leva tipo" in str(recusa)
     from motor.efeitos import trigger_do_tipo
     assert trigger_do_tipo("Vibração", efeito) is None
-    resiste = {**efeito, "modo": "resistencia", "posicao": 0, "forca": 8}  # (noqa-acento)
+    resiste = {**efeito, "modo": "resistencia", "posicao": 0, "forca": 8}
     assert trigger_do_tipo("Vibração", resiste) == ("Vibration", [2, 8, 40])
 
 

@@ -1,21 +1,3 @@
-"""As receitas da comunidade: o índice assinado e a receita do jogo aberto.
-
-O repositório ``hefesto-receitas-imersao`` guarda uma receita por arquivo em
-``steam/<chave>/<nome>.json`` e publica o ``indice.json`` com a assinatura ao lado
-(``indice.json.minisig``, no formato do minisign: Ed25519 sobre o BLAKE2b-512 do arquivo, com o
-comentário de confiança assinado junto). A :class:`Comunidade` baixa o índice uma vez por dia (ou
-no «Procurar receitas»; depois de uma busca que falha espera 1 h, 6 h e um dia, e a que dá certo
-zera a espera), confere a assinatura com a :data:`CHAVE_PUBLICA` que vem na extensão, e só depois
-baixa a receita do jogo aberto, que tem de bater com o tamanho e a soma SHA-256 do
-índice e passar de novo pelo validador. O índice traz no comentário de confiança assinado a data
-em que foi assinado, e o que vem mais velho que o guardado recusa: a assinatura velha, que segue
-boa, não traz de volta a receita que o índice novo retirou. A receita que lê a memória espera a
-chave «Memória neste jogo» do Hefesto, a mesma das outras receitas, com o aviso de anticheat dele:
-a extensão não guarda lista de anticheat.
-
-A conferência do Ed25519 é a da RFC 8032, em Python puro (só ``hashlib``), e o ``assinar`` é o do
-fecho do repositório.
-"""
 from __future__ import annotations
 
 import base64
@@ -58,11 +40,11 @@ Ponto = tuple[int, int, int, int]
 
 
 class AssinaturaRecusada(ValueError):
-    """A assinatura não fecha com a chave pública, ou não está no formato."""
+    ...
 
 
 class ReceitaDaComunidadeRecusada(ValueError):
-    """A receita baixada não bate com o índice, ou não passa no validador."""
+    ...
 
 
 def _somar(a: Ponto, b: Ponto) -> Ponto:
@@ -144,13 +126,11 @@ def _segredo(semente: bytes) -> tuple[int, bytes]:
 
 
 def publica_da_semente(semente: bytes) -> bytes:
-    """A chave pública Ed25519 (32 bytes) da semente secreta."""
     a, _ = _segredo(semente)
     return _comprimir(_vezes(a, _BASE))
 
 
 def assinar_ed25519(semente: bytes, mensagem: bytes) -> bytes:
-    """A assinatura Ed25519 (64 bytes) da mensagem, pela RFC 8032."""
     a, prefixo = _segredo(semente)
     publica = _comprimir(_vezes(a, _BASE))
     r = _h(prefixo, mensagem) % _L
@@ -160,7 +140,6 @@ def assinar_ed25519(semente: bytes, mensagem: bytes) -> bytes:
 
 
 def conferir_ed25519(publica: bytes, mensagem: bytes, assinatura: bytes) -> bool:
-    """Se a assinatura Ed25519 fecha com a chave pública, pela RFC 8032."""
     if len(publica) != 32 or len(assinatura) != 64:
         return False
     ponto_a = _descomprimir(publica)
@@ -175,14 +154,12 @@ def conferir_ed25519(publica: bytes, mensagem: bytes, assinatura: bytes) -> bool
 
 
 def chave_publica_minisign(semente: bytes, ident: bytes) -> str:
-    """A chave pública no formato do minisign (a segunda linha do ``.pub``)."""
     if len(ident) != 8:
         raise ValueError("a identidade da chave tem 8 bytes")
     return base64.b64encode(b"Ed" + ident + publica_da_semente(semente)).decode("ascii")
 
 
 def assinar_minisign(semente: bytes, ident: bytes, mensagem: bytes, confianca: str) -> str:
-    """O ``.minisig`` da mensagem: a assinatura do BLAKE2b-512 e o comentário de confiança."""
     assinatura = assinar_ed25519(semente, hashlib.blake2b(mensagem, digest_size=64).digest())
     global_ = assinar_ed25519(semente, assinatura + confianca.encode("utf-8"))
     return (f"untrusted comment: assinatura do indice das receitas\n"
@@ -192,7 +169,6 @@ def assinar_minisign(semente: bytes, ident: bytes, mensagem: bytes, confianca: s
 
 
 def conferir_minisign(mensagem: bytes, minisig: bytes, chave_publica: str) -> str:
-    """O comentário de confiança, quando a assinatura fecha; senão, :class:`AssinaturaRecusada`."""
     try:
         publica = base64.b64decode(chave_publica, validate=True)
         linhas = minisig.decode("utf-8").splitlines()
@@ -220,8 +196,6 @@ def conferir_minisign(mensagem: bytes, minisig: bytes, chave_publica: str) -> st
 
 @dataclass(frozen=True)
 class Entrada:
-    """Uma receita do índice: onde mora, a soma e se lê a memória."""
-
     chave: str
     nome: str
     arquivo: str
@@ -231,8 +205,6 @@ class Entrada:
 
 
 class Indice(list[Entrada]):
-    """As entradas do índice e ``data``, o instante em que o repositório o assinou (UTC)."""
-
     data: datetime
 
 
@@ -247,8 +219,6 @@ def _data_assinada(confianca: str) -> datetime:
 
 
 def ler_o_indice(bruto: bytes, minisig: bytes, chave_publica: str = CHAVE_PUBLICA) -> Indice:
-    """As entradas do índice com a data assinada, só depois de a assinatura fechar; o índice sem
-    data na forma ``indice AAAA-MM-DDTHH:MM:SSZ`` no comentário de confiança recusa."""
     data = _data_assinada(conferir_minisign(bruto, minisig, chave_publica))
     try:
         dados = json.loads(bruto)
@@ -271,7 +241,6 @@ def ler_o_indice(bruto: bytes, minisig: bytes, chave_publica: str = CHAVE_PUBLIC
 
 
 def baixar_da_internet(endereco: str, teto: int) -> bytes:
-    """O arquivo do repositório, até ``teto`` bytes; passar do teto recusa."""
     if not endereco.startswith(ENDERECO):
         raise ValueError("a extensão só baixa do repositório das receitas")
     pedido = urllib.request.Request(endereco, headers={"User-Agent": "hefesto-mod-imersao"})
@@ -290,13 +259,6 @@ def _gravar(arquivo: Path, bruto: bytes) -> None:
 
 
 class Comunidade:
-    """O índice e as receitas da comunidade em ``$HEFESTO_MOD_DADOS``.
-
-    O índice conferido mora em ``indice-da-comunidade/``; a receita do jogo, em
-    ``comunidade/<chave>.json``, onde a
-    :class:`~receita.biblioteca.Biblioteca` a acha depois da sua e da estudada.
-    """
-
     def __init__(self, dados: Path, baixar: Callable[[str, int], bytes] | None = None,
                  chave_publica: str = CHAVE_PUBLICA,
                  relogio: Callable[[], float] = time.time) -> None:
@@ -315,13 +277,11 @@ class Comunidade:
         return self.dados / PASTA_DO_INDICE
 
     def _no_recuo(self) -> bool:
-        """Se a última busca que falhou ainda está dentro da espera dela."""
         if not self._falhas:
             return False
         return self._relogio() - self._falhou_em < RECUOS_S[min(self._falhas, len(RECUOS_S)) - 1]
 
     def vencido(self) -> bool:
-        """Se o índice guardado passou de um dia, ou ainda não veio."""
         try:
             marca = (self.pasta_do_indice / ARQUIVO_DO_INDICE).stat().st_mtime
         except OSError:
@@ -329,7 +289,6 @@ class Comunidade:
         return self._relogio() - marca >= UM_DIA_S
 
     def indice_conferido(self) -> Indice | None:
-        """O índice guardado, conferido de novo; ``None`` quando falta ou não fecha."""
         with contextlib.suppress(OSError, AssinaturaRecusada):
             return ler_o_indice((self.pasta_do_indice / ARQUIVO_DO_INDICE).read_bytes(),
                                 (self.pasta_do_indice / ARQUIVO_DA_ASSINATURA).read_bytes(),
@@ -337,12 +296,9 @@ class Comunidade:
         return None
 
     def entradas(self) -> list[Entrada]:
-        """O índice guardado e conferido; vazio quando falta ou não fecha."""
         return self.indice_conferido() or []
 
     def atualizar_o_indice(self) -> Indice:
-        """Baixa o índice e a assinatura; só grava o que fecha com a chave pública e não é mais
-        velho que o guardado (a assinatura velha, com a assinatura boa, não volta a valer)."""
         bruto = self.baixar(ENDERECO + ARQUIVO_DO_INDICE, TETO_DO_INDICE)
         minisig = self.baixar(ENDERECO + ARQUIVO_DA_ASSINATURA, TETO_DA_ASSINATURA)
         entradas = ler_o_indice(bruto, minisig, self.chave_publica)
@@ -354,13 +310,11 @@ class Comunidade:
         return entradas
 
     def entrada_do_jogo(self, chave: str, entradas: list[Entrada] | None = None) -> Entrada | None:
-        """A receita do jogo no índice (as ``entradas`` dadas ou as do guardado), a de nome menor."""
         lista = self.entradas() if entradas is None else entradas
         do_jogo = sorted((e for e in lista if e.chave == chave), key=lambda e: e.nome)
         return do_jogo[0] if do_jogo else None
 
     def baixar_a_receita(self, entrada: Entrada) -> bool:
-        """A receita do índice em ``comunidade/<chave>.json``; ``False`` quando já estava igual."""
         arquivo = self.dados / PASTA_DA_COMUNIDADE / f"{entrada.chave}.json"
         with contextlib.suppress(OSError):
             if hashlib.sha256(arquivo.read_bytes()).hexdigest() == entrada.sha256:
@@ -376,20 +330,16 @@ class Comunidade:
         jogo = receita.dados.get("jogo", {})
         if jogo.get("chave") != entrada.chave:
             raise ReceitaDaComunidadeRecusada(f"{entrada.arquivo} é de outro jogo")
-        if (jogo.get("leitura_de_memoria") == "pede") != entrada.memoria:  # (noqa-acento)
+        if (jogo.get("leitura_de_memoria") == "pede") != entrada.memoria:
             raise ReceitaDaComunidadeRecusada(f"{entrada.arquivo} esconde a leitura da memória")
         _gravar(arquivo, bruto)
         return True
 
     def esquecer(self, chave: str) -> None:
-        """Apaga a receita do jogo que o índice conferido deixou de listar."""
         with contextlib.suppress(OSError):
             (self.dados / PASTA_DA_COMUNIDADE / f"{chave}.json").unlink()
 
     def procurar(self, chave: str | None, agora: bool = False) -> dict[str, Any]:
-        """O «Procurar receitas» (``agora``) ou a volta diária, para o jogo ``chave``. A busca que
-        falha, no índice ou na receita, começa ou alonga a espera de :data:`RECUOS_S`, em que só o
-        ``agora`` vai à rede, e a que dá certo a zera."""
         if not agora and self._no_recuo():
             return {"tipo": "procurado", "achou": False}
         try:

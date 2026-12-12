@@ -1,10 +1,3 @@
-"""O Testar responde com o veredito de cada controle (16/11/2026).
-
-O clique num botão de testar chega com o ``id`` da vez (a ação declara ``responde``), e a extensão
-devolve pela ``extensao.resposta`` uma linha por controle conectado: ``tocou`` quando a porta
-aceitou a escrita do efeito testado, e, quando não, o ``motivo`` em palavras, a frase da recusa
-da porta ou o da extensão. Vale de um a quatro controles, na mesa misturada, em qualquer ordem.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -30,10 +23,6 @@ TETO = "o teto de efeitos deste controle está cheio"
 
 
 class PortaQueRecusa(EscritasDeMentira):
-    """A porta de mentira com os controles e as recusas da porta de verdade: o ``-32011`` do Modo
-    Nativo nos controles de ``nativos`` e o ``-32014`` do teto nos de ``cheios``, com a frase
-    dela; guarda a ``extensao.resposta``."""
-
     def __init__(self, controles: list[dict[str, Any]], nativos: frozenset[str] = frozenset(),
                  cheios: frozenset[str] = frozenset()) -> None:
         super().__init__(com_haptica=True, com_som=True)
@@ -72,7 +61,7 @@ def _mesa(n: int, ordem: int = 0) -> list[dict[str, Any]]:
 
 
 def _acao(acao: str, ident: str | None = "a1") -> dict[str, Any]:
-    dados: dict[str, Any] = {"mod": "imersao", "acao": acao, "alvo": None}  # (noqa-acento)
+    dados: dict[str, Any] = {"mod": "imersao", "acao": acao, "alvo": None}
     if ident is not None:
         dados["id"] = ident
     return {"method": "evento", "params": {"topico": "extensao.acao", "nome": "extensao.acao",
@@ -114,7 +103,7 @@ def _por_uniq(respostas: list[dict[str, Any]]) -> dict[str, tuple[bool, str | No
     return {linha["uniq"]: (linha["tocou"], linha["motivo"]) for linha in linhas}
 
 
-@pytest.mark.parametrize("acao", sorted(ajustes.TESTES))  # (noqa-acento)
+@pytest.mark.parametrize("acao", sorted(ajustes.TESTES))
 def test_a_porta_que_aceita_um_e_recusa_outro_da_os_dois_com_o_motivo(acao: str) -> None:
     porta = PortaQueRecusa(_mesa(2), nativos=frozenset({DOIS}))
     assert _por_uniq(_testar(porta, acao)) == {UM: (True, None), DOIS: (False, NATIVO)}
@@ -143,7 +132,7 @@ def test_o_controle_desligado_na_extensao_diz_por_que_e_o_outro_toca() -> None:
     assert vereditos == {UM: (True, None), DOIS: (False, servidor.MOTIVO_CALADO)}
 
 
-@pytest.mark.parametrize("opcoes", [{"canal_haptica": False}, {ajustes.FORCA: 0}])  # (noqa-acento)
+@pytest.mark.parametrize("opcoes", [{"canal_haptica": False}, {ajustes.FORCA: 0}])
 def test_o_efeito_desligado_na_janela_diz_por_que(opcoes: dict[str, Any]) -> None:
     async def desligar(extensao: servidor.Extensao) -> None:
         extensao.motor.opcoes.update(opcoes)
@@ -153,7 +142,7 @@ def test_o_efeito_desligado_na_janela_diz_por_que(opcoes: dict[str, Any]) -> Non
                          DOIS: (False, servidor.MOTIVO_DESLIGADO)}
 
 
-@pytest.mark.parametrize(("acao", "opcoes"), [("testar_coracao", {"coracao": 0}),  # (noqa-acento)
+@pytest.mark.parametrize(("acao", "opcoes"), [("testar_coracao", {"coracao": 0}),
                                              ("testar_alivio", {"alivio": 0}),
                                              ("testar_golpe", {"golpe_com_lado": 0}),
                                              ("testar_susto", {"forca_do_susto": 0})])
@@ -174,7 +163,7 @@ def test_a_forca_do_controle_em_zero_diz_por_que() -> None:
     assert vereditos == {UM: (False, servidor.MOTIVO_SEM_FORCA), DOIS: (True, None)}
 
 
-@pytest.mark.parametrize("acao", ["testar_golpe", "testar_coracao"])  # (noqa-acento)
+@pytest.mark.parametrize("acao", ["testar_golpe", "testar_coracao"])
 def test_o_jogo_que_vibra_mais_forte_ganha_e_o_teste_diz(acao: str) -> None:
     async def forte(extensao: servidor.Extensao) -> None:
         extensao.motor.evento(*rumble(UM, 255, 255))
@@ -196,7 +185,7 @@ def test_sem_o_laco_a_resposta_sai_no_prazo_dizendo_que_nao_chegou() -> None:
     assert vereditos == {UM: (False, servidor.MOTIVO_NAO_CHEGOU)}
 
 
-@pytest.mark.parametrize("acao", ["testar_golpe", "testar_coracao", "testar_gatilhos"])  # (noqa-acento)
+@pytest.mark.parametrize("acao", ["testar_golpe", "testar_coracao", "testar_gatilhos"])
 def test_o_teto_da_extensao_cheio_nao_responde_que_tocou(acao: str) -> None:
     async def encher(extensao: servidor.Extensao) -> None:
         extensao.saida.janela.extend((3 * TIQUE, UM) for _ in range(12))
@@ -216,9 +205,9 @@ def test_o_hefesto_que_nao_manda_o_id_so_toca_e_nada_responde() -> None:
 
 def test_o_manifesto_declara_o_responde_nos_botoes_de_testar() -> None:
     manifesto = json.loads((RAIZ / "hefesto-mod.json").read_text(encoding="utf-8"))
-    testes = [a for a in manifesto["acoes"] if a["id"] in ajustes.TESTES]  # (noqa-acento)
+    testes = [a for a in manifesto["acoes"] if a["id"] in ajustes.TESTES]
     assert len(testes) == len(ajustes.TESTES) and all(a.get("responde") is True for a in testes)
-    assert not [a for a in manifesto["acoes"]  # (noqa-acento)
+    assert not [a for a in manifesto["acoes"]
                 if a["id"] not in ajustes.TESTES and "responde" in a]
     do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
     lido = do_hefesto.ler_manifesto(RAIZ)
@@ -258,7 +247,7 @@ class _PortaQueResponde(PortaDeMentira):
         for escritor in self.escritores:
             escritor.write(json.dumps({"jsonrpc": "2.0", "method": "evento", "params": {
                 "topico": "extensao.acao", "nome": "extensao.acao", "uniq": None,
-                "dados": {"mod": "imersao", "acao": acao, "alvo": None,  # (noqa-acento)
+                "dados": {"mod": "imersao", "acao": acao, "alvo": None,
                           "id": ident}}}).encode() + b"\n")
             await escritor.drain()
 

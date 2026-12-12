@@ -1,20 +1,3 @@
-"""O motor de receitas: sentidos → estado da cena → regras → efeitos, num laço de 60 Hz.
-
-O :meth:`Motor.passo` é puro no tempo: recebe o instante e devolve o vencedor de cada vaga
-(controle, canal e lado). Quem o chama a 60 Hz é :func:`rodar`, que entrega os vencedores à
-:class:`~motor.saida.Saida`. Um evento vale um tique; um efeito sem ``dura_ms`` vale enquanto a
-regra vale, e nunca menos que :data:`DURACAO_MINIMA_MS`. O efeito de gatilho com o tipo «Solto» não
-pede nada. Os sentidos universais que a receita lê
-recebem cada evento da porta e o tique, e o que eles derivam entra no mesmo tique. O
-:class:`~motor.caminho.Caminho` mede em que canal o jogo escreve, e o vencedor de um canal ocupado
-só sai quando é mais forte que o jogo; quando a porta não toca háptica, a saída o diz por
-:meth:`Motor.pelo_motor`, e a háptica passa a disputar com o motor do jogo.
-
-Sem jogo em cena (o ``perfil.jogo`` diz, no todo e em cada controle), sem efeito vivo e com todo
-derivado em zero, :func:`rodar` repousa (:meth:`Motor.repousa`): dorme até o primeiro evento, a mudança
-que o motor sinaliza com :meth:`Motor.acordar` ou o prazo da saída. Antes do primeiro
-``perfil.jogo`` o laço não repousa.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -41,18 +24,13 @@ QUASE_ZERO = 1e-3
 DURACAO_MINIMA_MS = 250.0
 REGRA_DO_TESTE = -1
 PRIORIDADE_DO_TESTE = 100
-DERIVADO_DO_CLIMA = "tensao"  # (noqa-acento)
+DERIVADO_DO_CLIMA = "tensao"
 ENTRADA_DO_CLIMA = "clima"
 _LADOS = {"esquerdo": -1.0, "direito": 1.0}
 
 
 @dataclass
 class Leitura:
-    """O que um sentido leu. As leituras de cada controle ficam em :attr:`por_controle` (a chave
-    ``None`` é a do evento sem controle, o dos sentidos universais da cena); os campos da própria
-    leitura são o que a receita enxerga: o maior nível, se algum controle disparou, a maior força
-    de quem disparou e o lado, o jogador e o instante do último evento lido."""
-
     valor: float = 0.0
     lado: float = 0.0
     forca: float = 0.0
@@ -65,8 +43,6 @@ class Leitura:
     ultima: Leitura | None = None
 
     def consolidar(self) -> None:
-        """Junta as leituras dos controles: o maior nível, o disparo de qualquer um e a maior
-        força entre os que dispararam; o resto é o do último evento."""
         subs = list(self.por_controle.values())
         self.valor = max((s.valor for s in subs), default=0.0)
         self.disparou = any(s.disparou for s in subs)
@@ -77,7 +53,6 @@ class Leitura:
             self.uniq, self.t = self.ultima.uniq, self.ultima.t
 
     def esquecer(self, vivos: AbstractSet[str]) -> None:
-        """O controle que saiu da mesa leva a leitura dele."""
         for uniq in [u for u in self.por_controle if u is not None and u not in vivos]:
             if self.ultima is self.por_controle[uniq]:
                 self.ultima = None
@@ -122,7 +97,6 @@ def _campo(dados: Any, caminho: str) -> Any:
 
 
 def _campo_do_sentido(ident: str, sentido: dict[str, Any]) -> str | None:
-    """O campo que o sentido lê: o dele, o nome dele na memória lida ou a região dele na tela."""
     if "campo" in sentido:
         return str(sentido["campo"])
     if "leitura" in sentido:
@@ -133,8 +107,6 @@ def _campo_do_sentido(ident: str, sentido: dict[str, Any]) -> str | None:
 
 
 class Motor:
-    """Uma receita viva: o que ela leu, os estados e os efeitos ativos."""
-
     def __init__(self, receita: Receita, opcoes: dict[str, Any] | None = None) -> None:
         self.opcoes = dict(opcoes or {})
         self.sem_do_estilo: frozenset[str] = frozenset()
@@ -176,25 +148,19 @@ class Motor:
         self.universais = universais.criar(s["de"] for s in self.sentidos.values())
 
     def trocar(self, receita: Receita) -> None:
-        """A receita nova vale no tique seguinte; o que a velha escrevia a saída devolve ao jogo."""
         self._proxima = receita
         self.acordar()
 
     def acordar(self) -> None:
-        """Tira o laço do repouso: algo mudou que o próximo tique tem de ver."""
         if self.despertador is not None:
             self.despertador.set()
 
     def ajustar(self, opcoes: dict[str, Any]) -> None:
-        """Os valores das opções da janela; a entrada sem valor volta ao padrão da receita."""
         self.opcoes = dict(opcoes)
         self.acordar()
 
     def estilo(self, sem: frozenset[str] = frozenset(),
                escalas: dict[str, float] | None = None) -> None:
-        """O preset do estilo no universal (``receita/estilos``): os efeitos que não tocam e a
-        escala da força de outros. O efeito que sai do preset para já; a receita de um jogo
-        não muda."""
         self.sem_do_estilo = frozenset(sem)
         self.escala_do_estilo = dict(escalas or {})
         self.acordar()
@@ -206,7 +172,6 @@ class Motor:
         return self.receita.universal and efeito in self.sem_do_estilo
 
     def controles(self, lista: list[dict[str, Any]]) -> None:
-        """Os controles conectados agora, ``[{uniq, jogador}]``."""
         self.jogadores = {c["uniq"]: int(c.get("jogador") or 0) for c in lista
                           if isinstance(c.get("uniq"), str)}
         for leitura in self.leituras.values():
@@ -214,12 +179,10 @@ class Motor:
         self.acordar()
 
     def calar(self, uniqs: set[str] | frozenset[str]) -> None:
-        """Os controles que a janela desmarcou: nenhum efeito chega a eles."""
         self.calados = frozenset(uniqs)
         self.acordar()
 
     def nivelar(self, niveis: dict[str, tuple[float, float]]) -> None:
-        """A Força e o volume de cada controle, de 0 a 1, pelo ``uniq``; sem ele, os dois em 1."""
         self.niveis = dict(niveis)
         self.acordar()
 
@@ -228,9 +191,6 @@ class Motor:
         self.acordar()
 
     def recusado(self, chave: Vaga, params: dict[str, Any], dados: Any) -> None:
-        """A porta recusou a escrita da :class:`~motor.saida.Saida` em ``chave``: com ``-32011``,
-        mais fraca que o jogo; no ``mira.peso``, com ``-32013``, e a mira desse controle se cala até
-        o jogo mudar ou por :data:`~efeitos.peso_da_mira.TENTA_DE_NOVO_MS`, o que vier antes."""
         uniq, canal, _ = chave
         if canal == "mira":
             self.mira_recusada[uniq] = self.agora_ms
@@ -247,7 +207,6 @@ class Motor:
             self.caminho.recusou(chave, pedido.forca, dados, self.agora_ms)
 
     def pelo_motor(self, vencedores: dict[Vaga, Pedido]) -> dict[Vaga, Pedido]:
-        """Os vencedores medidos de novo com a háptica no motor: a porta não toca háptica."""
         self.haptica_pelo_motor = True
         self.vencedores = self.caminho.filtrar(vencedores, self.agora_ms, True)
         self.cedidos.update({v: p for v, p in vencedores.items() if v not in self.vencedores})
@@ -259,7 +218,7 @@ class Motor:
                 continue
             if "nome" in sentido and sentido["nome"] != evento.nome:
                 continue
-            impressao = sentido.get("impressao")  # (noqa-acento)
+            impressao = sentido.get("impressao")
             if impressao is not None and not impressoes.reconhece(impressao,
                                                                  evento.dados.get("bandas")):
                 continue
@@ -315,14 +274,11 @@ class Motor:
         return leitura.valor
 
     def _de_nivel_por_controle(self, nomes: AbstractSet[str]) -> bool:
-        """Se a regra lê nível por controle e nenhum evento: o ``quem_levou`` da regra é de quem
-        cumpre a condição, não de quem disparou."""
         lidos = [self.sentidos[n] for n in nomes if n in self.sentidos]
         return (any(s["de"] in TOPICOS_POR_CONTROLE + universais.POR_CONTROLE for s in lidos)
                 and all(s["especie"] != "evento" for s in lidos))
 
     def _ler_nome_de(self, uniq: str) -> Callable[[str, str | None], float]:
-        """O ``_ler_nome`` com a leitura do controle ``uniq`` nos sentidos por controle."""
         def ler(ident: str, campo: str | None) -> float:
             leitura = self.leituras.get(ident)
             if leitura is None or self.sentidos[ident]["de"] not in (
@@ -338,13 +294,13 @@ class Motor:
 
     def _ler_entrada(self, ident: str) -> float:
         entrada = self.receita.secao("entradas").get(ident, {})
-        padrao = entrada.get("padrao", 0.0)  # (noqa-acento)
+        padrao = entrada.get("padrao", 0.0)
         valor = self.opcoes.get(ident, padrao)
         if entrada.get("tipo") == "ligado":
             return float(valor if isinstance(valor, bool) else bool(padrao))
         if isinstance(valor, bool) or not isinstance(valor, (int, float)):
             valor = padrao
-        minimo, maximo = entrada.get("minimo"), entrada.get("maximo")  # (noqa-acento)
+        minimo, maximo = entrada.get("minimo"), entrada.get("maximo")
         if minimo is not None and maximo is not None:
             valor = min(float(maximo), max(float(minimo), float(valor)))
         return float(valor) if isinstance(valor, (int, float)) else 0.0
@@ -393,10 +349,6 @@ class Motor:
         return tuple(sorted(u for u, j in self.jogadores.items() if j in numeros))
 
     def _alvos_de_agora(self, ativa: Ativacao) -> tuple[str, ...]:
-        """Os controles que o efeito alcança no tique: o efeito que vale enquanto a regra vale
-        segue a mesa (o controle que liga, sai, volta ou troca de número depois do início entra e
-        sai com ele); o evento e o efeito com prazo ficam com quem era alvo no disparo, e o
-        ``quem_levou`` é de quem levou."""
         if ativa.regra == REGRA_DO_TESTE or ativa.fim_ms is not None:
             return ativa.alvos
         regra = self.receita.regras[ativa.regra]
@@ -405,7 +357,6 @@ class Motor:
         return self._alvos(regra, ativa.regra)
 
     def _dura(self, nome: str, efeito: dict[str, Any]) -> float | None:
-        """O ``dura_ms`` do efeito, número ou expressão das entradas; ``None`` sem ele."""
         if "dura_ms" not in efeito:
             return None
         return self._numero(efeito["dura_ms"], ("efeitos", nome, "dura_ms"), 1.0, 600_000.0,
@@ -440,8 +391,6 @@ class Motor:
                                         self._fim(nome, efeito, t_ms, de_borda), t_do_jogo))
 
     def _tipo(self, efeito: dict[str, Any]) -> str | None:
-        """O tipo do efeito: o texto da receita ou, com ``$entrada``, a escolha da janela, que fora
-        das escolhas da entrada vale o padrão dela."""
         valor = efeito.get("tipo")
         if not isinstance(valor, str) or not valor.startswith("$"):
             return valor if isinstance(valor, str) else None
@@ -449,15 +398,13 @@ class Motor:
         escolhido = self.opcoes.get(valor[1:])
         if isinstance(escolhido, str) and escolhido in entrada.get("escolhas", ()):
             return escolhido
-        padrao = entrada.get("padrao")  # (noqa-acento)
-        return padrao if isinstance(padrao, str) else None  # (noqa-acento)
+        padrao = entrada.get("padrao")
+        return padrao if isinstance(padrao, str) else None
 
     def _padrao_do_efeito(self, efeito: dict[str, Any]) -> str:
         return catalogo.padrao_do_tipo(self._tipo(efeito), efeito["padrao"])
 
     def testar(self, entradas: tuple[str, ...], t_ms: float | None = None) -> list[str]:
-        """O botão de testar: cada efeito cujo tipo é uma das ``entradas`` toca uma vez em todo
-        controle que sente, como se a regra dele disparasse agora. Devolve os efeitos tocados."""
         quando = self.agora_ms if t_ms is None else t_ms
         citam = {f"${e}" for e in entradas}
         tocados = []
@@ -485,8 +432,6 @@ class Motor:
 
     def _rodar_a_regra_de_cada_controle(self, indice: int, regra: dict[str, Any],
                                         t_ms: float) -> None:
-        """A regra de nível com ``quem_levou``: o ``quando`` se avalia com a leitura de cada
-        controle, e a borda, a espera e o efeito são de quem cumpre a condição."""
         no = self.receita.expressoes[("regras", indice, "quando")]
         vivos = {u for (i, u) in self.regras_dos_controles if i == indice} | set(self.jogadores)
         for uniq in sorted(vivos):
@@ -526,13 +471,11 @@ class Motor:
     def _cor(self, cor: str) -> str:
         if not cor.startswith("$"):
             return cor
-        padrao = str(self.receita.secao("entradas").get(cor[1:], {}).get("padrao", "#000000"))  # (noqa-acento)
+        padrao = str(self.receita.secao("entradas").get(cor[1:], {}).get("padrao", "#000000"))
         valor = self.opcoes.get(cor[1:])
         return valor if isinstance(valor, str) and COR.match(valor) else padrao
 
     def _pedidos(self, ativa: Ativacao) -> list[Pedido]:
-        """Os pedidos do efeito para cada controle que o sente: a Força geral vezes a Força do
-        controle, ou, no som, vezes o volume dele; uma não mexe na outra."""
         efeito = self.receita.secao("efeitos")[ativa.efeito]
         canal = efeito["canal"]
         geral = ajustes.forca(self.opcoes)
@@ -561,7 +504,6 @@ class Motor:
 
     def _montar_o_pedido(self, ativa: Ativacao, efeito: dict[str, Any], canal: str,
                          escala: float) -> tuple[float, dict[str, Any], list[str]] | None:
-        """A força, os parâmetros e os lados do efeito na ``escala``; ``None`` quando nada sai."""
         if escala <= 0:
             return None
         caminho = ("efeitos", ativa.efeito)
@@ -577,13 +519,13 @@ class Motor:
                 dura = self._dura(ativa.efeito, efeito)
                 if ativa.regra == REGRA_DO_TESTE and catalogo.PADROES[escolhido].repete:
                     escolhido, dura = catalogo.uma_vez(escolhido), None
-                params["padrao"] = escolhido  # (noqa-acento)
+                params["padrao"] = escolhido
                 params["bpm"] = self._numero(efeito.get("bpm", catalogo.BPM_PADRAO),
                                              (*caminho, "bpm"), 30.0, 220.0, catalogo.BPM_PADRAO)
                 if dura is not None and not catalogo.PADROES[escolhido].repete:
                     params["escala_ms"] = catalogo.padrao(escolhido, dura).dura_ms
             elif (desenho := catalogo.padrao_do_golpe(self._tipo(efeito))) is not None:
-                params["padrao"] = desenho  # (noqa-acento)
+                params["padrao"] = desenho
                 params["bpm"] = catalogo.BPM_PADRAO
                 dura = self._dura(ativa.efeito, efeito)
                 if dura is not None:
@@ -641,29 +583,23 @@ class Motor:
         return forca, params, lados
 
     def _com_prazo(self, params: dict[str, Any], ativa: Ativacao, efeito: dict[str, Any]) -> None:
-        """O ``fim_ms`` do efeito com ``dura_ms``: a saída o leva à porta como o prazo que resta."""
         if "dura_ms" in efeito and ativa.fim_ms is not None:
             params["fim_ms"] = ativa.fim_ms
 
     def _sente(self, uniq: str, canal: str) -> bool:
-        """O controle conectado, que a janela não calou e, na mira, que a porta não recusou agora."""
         recusou = self.mira_recusada.get(uniq) if canal == "mira" else None
         return (uniq in self.jogadores and uniq not in self.calados
                 and (recusou is None or self.agora_ms - recusou >= peso_da_mira.TENTA_DE_NOVO_MS))
 
     def clima(self) -> int:
-        """A tensão da cena agora, de 0 a 10: o derivado do clima da receita, ou 0 sem ele."""
         return round(10 * min(1.0, max(0.0, self.valores.get(DERIVADO_DO_CLIMA, 0.0))))
 
     def limiar_do_clima(self) -> int | None:
-        """Onde a cena fica tensa, de 0 a 10, na escala do :meth:`clima`: a entrada «clima» da
-        receita, já com a escolha da janela; ``None`` quando a receita não a tem."""
         if ENTRADA_DO_CLIMA not in self.receita.secao("entradas"):
             return None
         return round(min(100.0, max(0.0, self._ler_entrada(ENTRADA_DO_CLIMA))) / 10)
 
     def passo(self, t_ms: float) -> dict[Vaga, Pedido]:
-        """Um tique: lê os eventos, calcula a cena, roda as regras e decide cada vaga."""
         self.agora_ms = t_ms
         if self._proxima is not None:
             self._montar(self._proxima)
@@ -712,7 +648,6 @@ class Motor:
         return vencedores
 
     def _ler_o_jogo(self, dados: dict[str, Any]) -> None:
-        """Há jogo em cena quando o ``perfil.jogo`` diz, no todo ou em qualquer controle da mesa."""
         self._soube_do_jogo = True
         jogo, em_cena = dados.get("jogo"), dados.get("em_cena")
         cena = em_cena if isinstance(em_cena, bool) else isinstance(jogo, str) and bool(jogo)
@@ -723,18 +658,15 @@ class Motor:
         self.em_cena = bool(cena) or no_controle
 
     def repousa(self) -> bool:
-        """Sem jogo em cena (dito pelo Hefesto), sem efeito vivo, sem evento por ler e com todo
-        derivado e todo estado em zero, o tique seguinte não tem o que mudar."""
         return (self._soube_do_jogo and not self.em_cena and not self.jogo and not self.ativas
                 and not self._fila and self._proxima is None
                 and all(abs(v) < QUASE_ZERO for v in self.valores.values())
                 and not any(e.ligado for e in self.estados.values()))
 
     def vibrando(self, t_ms: float) -> frozenset[str]:
-        """Os controles que a extensão faz vibrar no instante: o padrão só vibra nos golpes dele."""
         return frozenset(p.uniq for p in self.vencedores.values() if p.forca > 0 and (
             p.canal == "motor" or (p.canal == "haptica" and catalogo.envelope(
-                p.params["padrao"], t_ms - p.params["inicio_ms"], p.params["bpm"],  # (noqa-acento)
+                p.params["padrao"], t_ms - p.params["inicio_ms"], p.params["bpm"],
                 p.params.get("escala_ms")) > 0)))
 
 
@@ -751,12 +683,6 @@ async def _dormir(parar: asyncio.Event, acordar: asyncio.Event, ate_s: float | N
 async def rodar(motor: Motor, saida: Saida, parar: asyncio.Event,
                 relogio: Callable[[], float] = time.monotonic, hz: int = HZ,
                 pode_repousar: Callable[[], bool] | None = None) -> None:
-    """O laço: um passo do motor e a saída a cada ``1/hz`` segundo, até ``parar``.
-
-    Em repouso (:meth:`Motor.repousa`, nada pendente na saída e ``pode_repousar``) o laço dorme até
-    o primeiro evento, a próxima mudança que o motor sinaliza (:meth:`Motor.acordar`) ou o prazo da
-    saída (:meth:`~motor.saida.Saida.prazo_ms`, a renovação do ``corpo.ligar``).
-    """
     intervalo = 1.0 / hz
     acordar = asyncio.Event()
     motor.despertador = acordar

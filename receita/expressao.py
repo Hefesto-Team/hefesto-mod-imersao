@@ -1,9 +1,3 @@
-"""As expressões da receita, sem ``eval``: um analisador que só conhece uma lista fechada.
-
-A expressão vira uma árvore de nós, e o motor a percorre a cada tique. Fora da lista não há
-caminho: nenhum atributo do Python, nenhuma chamada além das cinco funções, nenhum texto entre
-aspas. O tamanho e o número de nós têm teto, e a árvore inteira se avalia em tempo fixo.
-"""
 from __future__ import annotations
 
 import re
@@ -15,7 +9,7 @@ NOS_MAXIMOS = 64
 PROFUNDIDADE_MAXIMA = 32
 
 OPERADORES_DE_COMPARACAO = ("<=", ">=", "==", "!=", "<", ">")
-PALAVRAS = ("e", "ou", "nao")  # (noqa-acento)
+PALAVRAS = ("e", "ou", "nao")
 CAMPOS_DO_SENTIDO = ("lado", "forca", "jogador", "valor")
 FUNCOES: dict[str, tuple[int, int]] = {
     "min": (2, 8),
@@ -34,8 +28,6 @@ _FICHA = re.compile(
 
 
 class ExpressaoRecusada(ValueError):
-    """A expressão fora da gramática, com a coluna (contada de 1) em que o defeito aparece."""
-
     def __init__(self, mensagem: str, coluna: int = 1) -> None:
         super().__init__(f"coluna {coluna}: {mensagem}")
         self.mensagem = mensagem
@@ -149,10 +141,10 @@ class _Analisador:
         return no
 
     def nao(self) -> No:
-        if self.e_palavra("nao"):  # (noqa-acento)
+        if self.e_palavra("nao"):
             self.descer(self.coluna())
             self.i += 1
-            no = self.contar(Unario("nao", self.nao()))  # (noqa-acento)
+            no = self.contar(Unario("nao", self.nao()))
             self.fundo -= 1
             return no
         return self.comparacao()
@@ -244,7 +236,6 @@ class _Analisador:
 
 
 def analisar(texto: str) -> No:
-    """A árvore da expressão, ou :class:`ExpressaoRecusada` com a coluna do defeito."""
     if len(texto) > TAMANHO_MAXIMO:
         raise ExpressaoRecusada(f"mais de {TAMANHO_MAXIMO} letras")
     analisador = _Analisador(texto)
@@ -258,7 +249,6 @@ def analisar(texto: str) -> No:
 
 
 def nomes(no: No) -> set[str]:
-    """Os ids de sentido, derivado ou estado que a expressão lê."""
     if isinstance(no, Nome):
         return {no.id}
     if isinstance(no, Unario):
@@ -271,7 +261,6 @@ def nomes(no: No) -> set[str]:
 
 
 def entradas(no: No) -> set[str]:
-    """Os ids das entradas (``$id``) que a expressão lê."""
     if isinstance(no, Entrada):
         return {no.id}
     if isinstance(no, Unario):
@@ -284,7 +273,6 @@ def entradas(no: No) -> set[str]:
 
 
 def comparacao_do_topo(no: No) -> Binario | None:
-    """A comparação que é a expressão inteira (a única forma que aceita histerese)."""
     if isinstance(no, Binario) and no.op in ("<", "<=", ">", ">="):
         return no
     return None
@@ -299,7 +287,6 @@ def _verdade(valor: float) -> float:
 
 
 def avaliar(no: No, ler_nome: LerNome, ler_entrada: LerEntrada) -> float:
-    """O valor da árvore: número, e a verdade como 1 ou 0. Dividir por zero dá zero."""
     if isinstance(no, Numero):
         return no.valor
     if isinstance(no, Nome):
@@ -308,7 +295,7 @@ def avaliar(no: No, ler_nome: LerNome, ler_entrada: LerEntrada) -> float:
         return ler_entrada(no.id)
     if isinstance(no, Unario):
         alvo = avaliar(no.alvo, ler_nome, ler_entrada)
-        return 1.0 - _verdade(alvo) if no.op == "nao" else -alvo  # (noqa-acento)
+        return 1.0 - _verdade(alvo) if no.op == "nao" else -alvo
     if isinstance(no, Binario):
         a = avaliar(no.esquerda, ler_nome, ler_entrada)
         if no.op == "e":

@@ -10,10 +10,6 @@ on:
 permissions:
   contents: read
 
-# CADA-EXTENSAO-CONFERE-A-PROPRIA-VERSAO-NO-CI-01: a extensão roda os próprios testes e o conferidor
-# contra o Hefesto do `main`, a cada push e toda segunda-feira, e fica vermelha quando o Hefesto muda
-# o que ela lê. O Hefesto entra pelo PYTHONPATH, sem instalar o pacote, e a prova que pularia
-# (o Hefesto, o ruff ou o mypy fora do ar) reprova: HEFESTO_IMERSAO_SEM_PULO=1.
 jobs:
   extensao:
     runs-on: ubuntu-24.04

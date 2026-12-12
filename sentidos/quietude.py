@@ -1,12 +1,3 @@
-"""O controle parado: o giro abaixo do limiar por :data:`PARADO_MS` sobe o nível ``quieto``.
-
-A porta só manda ``movimento`` acima da faixa morta, então a ausência de giro também é parada. O
-giro sente o próprio motor: enquanto o controle vibra (o rumble e a háptica do jogo, ou a saída da
-própria extensão) e por :data:`DEPOIS_DA_VIBRACAO_MS` depois, a leitura do giro não conta. O
-controle sem nenhuma leitura por :data:`LARGADO_MS` está largado (na mesa, ou sem leitura) e sai da
-conta do ``quieto``; com todos largados, o nível ``largado`` vai a 1, e o silêncio e a imobilidade
-deixam de dizer que alguém está tenso.
-"""
 from __future__ import annotations
 
 from collections.abc import Iterable

@@ -1,12 +1,3 @@
-"""A conta do minuto para o diário: por controle, os efeitos que tocaram em cada canal e os que não
-tocaram, pelo motivo.
-
-Um efeito conta uma vez, quando começa (o controle, o canal, o efeito e o instante em que começou).
-Toca quando vence a vaga, passa do jogo e a porta não o recusa naquele tique; não toca quando o jogo
-escreve mais forte no canal (``jogo_mais_forte``, medido pela extensão) ou quando a porta recusa,
-pelo motivo que ela devolve. O resumo sai só no minuto em que houve jogo, numa linha, com os
-controles separados pelo nome (a cor do plástico) e nunca pelo ``uniq``.
-"""
 from __future__ import annotations
 
 from collections import Counter
@@ -32,8 +23,6 @@ def _identidade(pedido: Pedido) -> Identidade:
 
 
 class ContaDoMinuto:
-    """Os números de um minuto; :meth:`fechar` devolve a linha e zera a conta."""
-
     def __init__(self) -> None:
         self.tocados: Counter[tuple[str, str]] = Counter()
         self.recusas: Counter[tuple[str, str]] = Counter()
@@ -44,7 +33,6 @@ class ContaDoMinuto:
 
     def tique(self, vencedores: Mapping[Vaga, Pedido], cedidos: Mapping[Vaga, Pedido],
               recusas: Iterable[tuple[str, str, str]], com_jogo: bool) -> None:
-        """Um tique da saída: ``recusas`` são ``(uniq, canal da escrita, motivo)`` da porta."""
         self.houve_jogo |= com_jogo
         recusados: set[tuple[str, str]] = set()
         for uniq, canal, motivo in recusas:
@@ -73,7 +61,6 @@ class ContaDoMinuto:
         self._cedeu &= vivos
 
     def fechar(self, hora: str, nomes: Mapping[str, str]) -> str | None:
-        """A linha do minuto que acabou, ou ``None`` no minuto sem jogo e depois do teto."""
         houve, self.houve_jogo = self.houve_jogo, False
         tocados, recusas = self.tocados, self.recusas
         self.tocados, self.recusas = Counter(), Counter()

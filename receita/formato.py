@@ -1,12 +1,3 @@
-"""O formato 1 da receita: JSON versionado, validação estrita e o erro com a linha.
-
-A receita diz ao motor o que ler do jogo (``sentidos``), o que calcular (``derivados``), quando a
-cena muda (``estados``), o que tocar no controle (``efeitos``) e a ligação entre os dois
-(``regras``). Campo desconhecido recusa, em todo nível; o arquivo passa de 64 KB e recusa antes
-de ser lido; expressão fora da lista fechada recusa; o ciclo entre derivados e estados recusa; e
-o gatilho fala os sete modos com as faixas que o console aceita. Um sentido lê um tópico da porta
-ou um sentido universal (``sentido.<nome>``), e este pede as permissões de todas as origens dele.
-"""
 from __future__ import annotations
 
 import base64
@@ -41,7 +32,7 @@ ANCORAS = ("canto_sup_esq", "canto_sup_dir", "canto_inf_esq", "canto_inf_dir")
 _CLAUSULA = re.compile(r"(>=|<=|==|>|<)?\s*(\d+)")
 
 TOPICOS_POR_CONTROLE = (
-    "conexao", "entradas", "botoes", "movimento",  # (noqa-acento)
+    "conexao", "entradas", "botoes", "movimento",
     "jogo.vibracao", "jogo.gatilho", "jogo.haptica", "microfone.nivel",
 )
 TOPICOS_GLOBAIS = ("perfil.jogo", "jogo.som", "jogo.tela", "jogo.memoria", "jogo.identidade")
@@ -49,13 +40,13 @@ TOPICOS = TOPICOS_POR_CONTROLE + TOPICOS_GLOBAIS
 PERMISSOES = tuple(f"ler:{t}" for t in TOPICOS)
 TOPICOS_DOS_SENTIDOS = universais.TOPICOS
 CANAIS = ("haptica", "motor", "gatilho", "luz", "som", "leds", "mira")
-PADROES_PCM = ("coracao", "susto", "estalo")  # (noqa-acento)
+PADROES_PCM = ("coracao", "susto", "estalo")
 SONS = ("susto", "estalo", "recorte")
 LADOS = ("esquerdo", "direito", "ambos")
 LADOS_DO_GATILHO = ("l2", "r2", "ambos")
 JOGADORES = ("p1", "p2", "p3", "p4")
 MODOS_DO_GATILHO = (
-    "desliga", "resistencia", "arma", "vibracao", "resistencia_por_zona", "rampa",  # (noqa-acento)
+    "desliga", "resistencia", "arma", "vibracao", "resistencia_por_zona", "rampa",
     "vibracao_por_zona",
 )
 ZONAS = 10
@@ -67,8 +58,6 @@ TIPOS_POR_CANAL: dict[str, tuple[str, ...]] = {
 
 
 class ReceitaRecusada(ValueError):
-    """A receita fora do formato: cada erro com a linha em que aparece, na ordem das linhas."""
-
     def __init__(self, erros: list[tuple[int, str]]) -> None:
         self.erros = sorted(erros)
         super().__init__("\n".join(f"linha {linha}: {frase}" for linha, frase in self.erros))
@@ -82,7 +71,6 @@ Erros = list[tuple[Caminho, str]]
 
 
 def _visivel(texto: str) -> str:
-    """O texto com a quebra de linha e o controle escritos, para a frase caber numa linha só."""
     return repr(texto)[1:-1]
 
 
@@ -272,7 +260,6 @@ class Objeto(Esquema):
 
 
 def estrito(obrigatorios: tuple[str, ...] = (), **campos: Esquema) -> Objeto:
-    """O objeto da receita: o campo que o formato não conhece recusa."""
     return Objeto(campos, frozenset(obrigatorios), extra="forbid")
 
 
@@ -303,7 +290,6 @@ class Formato(Esquema):
 
 
 def clausulas(faixa: str) -> list[tuple[str, int]]:
-    """As cláusulas de uma faixa como ``">=1,<2"``, a mesma sintaxe do manifesto."""
     saida = []
     for parte in faixa.split(","):
         achado = _CLAUSULA.fullmatch(parte.strip())
@@ -335,7 +321,7 @@ class FaixaDoMotor(Esquema):
 
 
 _LEITURA = estrito(
-    ("tipo", "modulo", "base"),  # (noqa-acento)
+    ("tipo", "modulo", "base"),
     tipo=Texto(escolhas=("u8", "i8", "u16", "i16", "u32", "i32", "f32", "f64")),
     modulo=Texto(120),
     base=Texto(18, HEXA),
@@ -394,7 +380,7 @@ _ESTADO = estrito(
 )
 
 _ENTRADA = estrito(
-    ("rotulo", "tipo", "padrao"),  # (noqa-acento)
+    ("rotulo", "tipo", "padrao"),
     rotulo=Texto(40),
     tipo=Texto(escolhas=("deslizante", "ligado", "cor", "escolha")),
     escolhas=Lista(Texto(40), 16, minimo=1, unicos=True),
@@ -420,16 +406,16 @@ def _gatilho(obrigatorios: tuple[str, ...] = (), **params: Esquema) -> Objeto:
 
 _EFEITO_DE_GATILHO = Discriminado("modo", {
     "desliga": _gatilho(),
-    "resistencia": _gatilho(("posicao", "forca"), posicao=_POSICAO, forca=_FORCA_DO_GATILHO),  # (noqa-acento)
+    "resistencia": _gatilho(("posicao", "forca"), posicao=_POSICAO, forca=_FORCA_DO_GATILHO),
     "arma": _gatilho(("inicio", "fim", "forca"), inicio=Inteiro(2, 7), fim=Inteiro(3, 8),
                      forca=_FORCA_DO_GATILHO),
-    "vibracao": _gatilho(("posicao", "amplitude", "frequencia"), posicao=_POSICAO,  # (noqa-acento)
+    "vibracao": _gatilho(("posicao", "amplitude", "frequencia"), posicao=_POSICAO,
                          amplitude=_FORCA_DO_GATILHO, frequencia=_FREQUENCIA),
     "resistencia_por_zona": _gatilho(("forcas",), forcas=Lista(_ZONA, ZONAS, minimo=ZONAS)),
     "rampa": _gatilho(("inicio", "fim", "forca_inicio", "forca_fim"), inicio=Inteiro(0, 8),
                       fim=Inteiro(1, 9), forca_inicio=_FORCA_DO_GATILHO,
                       forca_fim=_FORCA_DO_GATILHO),
-    "vibracao_por_zona": _gatilho(("frequencia", "amplitudes"), frequencia=_FREQUENCIA,  # (noqa-acento)
+    "vibracao_por_zona": _gatilho(("frequencia", "amplitudes"), frequencia=_FREQUENCIA,
                                   amplitudes=Lista(_ZONA, ZONAS, minimo=ZONAS)),
 })
 
@@ -447,8 +433,8 @@ class EfeitoDeGatilho(Esquema):
         if modo in ("arma", "rampa") and valor["fim"] <= valor["inicio"]:
             erros.append(((*caminho, "fim"), (f"o fim ({valor['fim']}) tem de passar do início "
                                              f"({valor['inicio']})")))
-        if valor.get("frequencia") == 0:  # (noqa-acento)
-            erros.append(((*caminho, "frequencia"),  # (noqa-acento)
+        if valor.get("frequencia") == 0:
+            erros.append(((*caminho, "frequencia"),
                           "a frequência 0 desliga o gatilho: use o modo «desliga»"))
         zonas = {"resistencia_por_zona": "forcas", "vibracao_por_zona": "amplitudes"}.get(modo)
         if zonas and not any(valor[zonas]):
@@ -456,7 +442,7 @@ class EfeitoDeGatilho(Esquema):
 
 
 _EFEITO = Discriminado("canal", {
-    "haptica": estrito(("canal", "padrao"), canal=Texto(escolhas=CANAIS),  # (noqa-acento)
+    "haptica": estrito(("canal", "padrao"), canal=Texto(escolhas=CANAIS),
                        padrao=Texto(escolhas=PADROES_PCM), forca=RealOuExpressao(0.0, 1.0),
                        bpm=RealOuExpressao(30.0, 220.0), lado=Texto(escolhas=LADOS),
                        dura_ms=_DURA_OU_EXPRESSAO, tipo=TipoDoEfeito("haptica")),
@@ -515,7 +501,7 @@ RECEITA = estrito(
         chave=Texto(40, CHAVE_DE_JOGO),
         janela=Lista(Texto(120), 8, minimo=1, unicos=True),
         builds=estrito(("steam_buildid",), steam_buildid=Lista(Texto(12, BUILD), 2, minimo=2)),
-        leitura_de_memoria=Texto(escolhas=("nao", "pede", "nunca")),  # (noqa-acento)
+        leitura_de_memoria=Texto(escolhas=("nao", "pede", "nunca")),
     ),
     permissoes=Lista(Texto(escolhas=PERMISSOES), len(PERMISSOES), unicos=True),
     entradas=Dicionario(_ENTRADA, 32),
@@ -530,8 +516,6 @@ RECEITA = estrito(
 
 @dataclass(frozen=True)
 class Receita:
-    """A receita validada: os dados, as expressões já analisadas e a ordem de cálculo."""
-
     dados: dict[str, Any]
     expressoes: dict[Caminho, expressao.No] = field(default_factory=dict)
     ordem: tuple[str, ...] = ()
@@ -550,8 +534,6 @@ class Receita:
         return not self.secao("sentidos") and not self.regras
 
     def pedido_do_topico(self, topico: str) -> dict[str, Any]:
-        """O que a porta pede junto da assinatura (e do ``tela.ver``) do tópico: o ``memoria`` do
-        ``jogo.memoria`` e o ``tela`` do ``jogo.tela``; vazio nos demais e sem leitura declarada."""
         if topico == "jogo.memoria" and (memoria := self.memoria_para_a_porta()):
             return {"memoria": memoria}
         if topico == "jogo.tela" and (tela := self.tela_para_a_porta()):
@@ -559,10 +541,6 @@ class Receita:
         return {}
 
     def memoria_para_a_porta(self) -> dict[str, Any] | None:
-        """O ``memoria`` que a porta pede para assinar ``jogo.memoria``, ``{entradas, faixa}``: cada
-        ``leitura`` vira a entrada da porta (o nome do sentido, o módulo, o ``tipo``, o ``hz`` se
-        houver e a ``cadeia_de_ponteiros`` com a base e os saltos) e o ``jogo.builds`` vira a
-        faixa ``{min, max}``; sem leitura, ``None``."""
         entradas = []
         for nome, sentido in self.secao("sentidos").items():
             leitura = sentido.get("leitura")
@@ -570,7 +548,7 @@ class Receita:
                 continue
             cadeia = [int(x, 16) for x in (leitura["base"], *leitura.get("saltos", ()))]
             entrada = {"nome": nome, "tipo": leitura["tipo"], "cadeia_de_ponteiros": cadeia,
-                       "modulo": leitura["modulo"]}  # (noqa-acento)
+                       "modulo": leitura["modulo"]}
             if "hz" in leitura:
                 entrada["hz"] = leitura["hz"]
             entradas.append(entrada)
@@ -581,9 +559,6 @@ class Receita:
         return {"entradas": entradas, "faixa": faixa}
 
     def tela_para_a_porta(self) -> dict[str, Any] | None:
-        """O ``tela`` que a porta pede para assinar ``jogo.tela`` e para o ``tela.ver``,
-        ``{regioes}``: cada ``regiao`` vira ``{nome, x, y, largura, altura, cor, tolerancia?}``;
-        sem região, ``None``."""
         regioes = []
         for nome, sentido in self.secao("sentidos").items():
             regiao = sentido.get("regiao")
@@ -598,7 +573,6 @@ class Receita:
 
 
 def receita_vazia() -> Receita:
-    """A receita sem sentido nem regra: não toca nada."""
     return Receita({"formato": FORMATO, "motor": f">={MOTOR},<{MOTOR + 1}"})
 
 
@@ -651,23 +625,23 @@ def _ordem(grafo: dict[str, set[str]]) -> tuple[str, ...]:
 
 
 def _conferir_a_impressao(sentido: dict[str, Any], caminho: Caminho, erros: Erros) -> None:
-    impressao = sentido.get("impressao")  # (noqa-acento)
+    impressao = sentido.get("impressao")
     if impressao is None:
         return
     if sentido["de"] != "jogo.som" or sentido["especie"] != "evento":
-        erros.append(((*caminho, "impressao"),  # (noqa-acento)
-                      "só o evento de jogo.som tem «impressao»"))  # (noqa-acento)
+        erros.append(((*caminho, "impressao"),
+                      "só o evento de jogo.som tem «impressao»"))
         return
     try:
         vetor = base64.b64decode(impressao["vetor"], validate=True)
     except (binascii.Error, ValueError):
-        erros.append(((*caminho, "impressao", "vetor"), "o vetor não é base64"))  # (noqa-acento)
+        erros.append(((*caminho, "impressao", "vetor"), "o vetor não é base64"))
         return
     if len(vetor) > TETO_DA_IMPRESSAO:
-        erros.append(((*caminho, "impressao", "vetor"),  # (noqa-acento)
+        erros.append(((*caminho, "impressao", "vetor"),
                       f"a impressão tem {len(vetor)} bytes, e o teto é {TETO_DA_IMPRESSAO}"))
     elif len(vetor) != impressao["bandas"] * impressao["quadros"]:
-        erros.append(((*caminho, "impressao", "vetor"),  # (noqa-acento)
+        erros.append(((*caminho, "impressao", "vetor"),
                       "o vetor não tem bandas × quadros números"))
 
 
@@ -690,8 +664,8 @@ def _semantica(dados: dict[str, Any], erros: Erros) -> Receita:
     estados: dict[str, Any] = dados.get("estados", {})
     entradas: dict[str, Any] = dados.get("entradas", {})
     efeitos: dict[str, Any] = dados.get("efeitos", {})
-    permissoes = set(dados.get("permissoes", []))  # (noqa-acento)
-    memoria = dados.get("jogo", {}).get("leitura_de_memoria", "nao")  # (noqa-acento)
+    permissoes = set(dados.get("permissoes", []))
+    memoria = dados.get("jogo", {}).get("leitura_de_memoria", "nao")
 
     donos: dict[str, str] = {}
     for secao, grupo in (("sentidos", sentidos), ("derivados", derivados), ("estados", estados)):
@@ -710,34 +684,34 @@ def _semantica(dados: dict[str, Any], erros: Erros) -> Receita:
             erros.append((caminho, "só a entrada de escolha lista «escolhas», e ela as lista"))
             continue
         if entrada["tipo"] == "escolha":
-            if entrada["padrao"] not in entrada["escolhas"]:  # (noqa-acento)
-                erros.append(((*caminho, "padrao"), "o padrão da escolha é uma das escolhas"))  # (noqa-acento)
-            for campo in ("minimo", "maximo"):  # (noqa-acento)
+            if entrada["padrao"] not in entrada["escolhas"]:
+                erros.append(((*caminho, "padrao"), "o padrão da escolha é uma das escolhas"))
+            for campo in ("minimo", "maximo"):
                 if campo in entrada:
                     erros.append(((*caminho, campo), "a entrada de escolha não tem faixa"))
             continue
         if entrada["tipo"] == "cor":
-            if not isinstance(entrada["padrao"], str) or not COR.fullmatch(entrada["padrao"]):  # (noqa-acento)
-                erros.append(((*caminho, "padrao"), "a entrada de cor tem padrão #rrggbb"))  # (noqa-acento)
-            for campo in ("minimo", "maximo"):  # (noqa-acento)
+            if not isinstance(entrada["padrao"], str) or not COR.fullmatch(entrada["padrao"]):
+                erros.append(((*caminho, "padrao"), "a entrada de cor tem padrão #rrggbb"))
+            for campo in ("minimo", "maximo"):
                 if campo in entrada:
                     erros.append(((*caminho, campo), "a entrada de cor não tem faixa"))
             continue
         if entrada["tipo"] == "ligado":
-            if not isinstance(entrada["padrao"], bool):  # (noqa-acento)
-                erros.append(((*caminho, "padrao"), "a entrada ligado tem padrão verdadeiro/falso"))  # (noqa-acento)
-            for campo in ("minimo", "maximo"):  # (noqa-acento)
+            if not isinstance(entrada["padrao"], bool):
+                erros.append(((*caminho, "padrao"), "a entrada ligado tem padrão verdadeiro/falso"))
+            for campo in ("minimo", "maximo"):
                 if campo in entrada:
                     erros.append(((*caminho, campo), "a entrada ligado não tem faixa"))
             continue
-        if "minimo" not in entrada or "maximo" not in entrada:  # (noqa-acento)
-            erros.append((caminho, "o deslizante pede «minimo» e «maximo»"))  # (noqa-acento)
+        if "minimo" not in entrada or "maximo" not in entrada:
+            erros.append((caminho, "o deslizante pede «minimo» e «maximo»"))
             continue
-        if entrada["minimo"] >= entrada["maximo"]:  # (noqa-acento)
-            erros.append(((*caminho, "maximo"), "o máximo tem de passar do mínimo"))  # (noqa-acento)
-        padrao = entrada["padrao"]  # (noqa-acento)
-        if not _numero(padrao) or not entrada["minimo"] <= padrao <= entrada["maximo"]:  # (noqa-acento)
-            erros.append(((*caminho, "padrao"), "o padrão fica fora da faixa do deslizante"))  # (noqa-acento)
+        if entrada["minimo"] >= entrada["maximo"]:
+            erros.append(((*caminho, "maximo"), "o máximo tem de passar do mínimo"))
+        padrao = entrada["padrao"]
+        if not _numero(padrao) or not entrada["minimo"] <= padrao <= entrada["maximo"]:
+            erros.append(((*caminho, "padrao"), "o padrão fica fora da faixa do deslizante"))
 
     for campo, teto, texto in (("leitura", LEITURAS_POR_RECEITA, "valores para ler"),
                                ("regiao", REGIOES_POR_RECEITA, "regiões")):
@@ -749,7 +723,7 @@ def _semantica(dados: dict[str, Any], erros: Erros) -> Receita:
         for origem in sorted(universais.origens([sentido["de"]])):
             if f"ler:{origem}" not in permissoes:
                 erros.append(((*caminho, "de"), (f"lê «{sentido['de']}» sem declarar "
-                                                f"«ler:{origem}» nas permissoes")))  # (noqa-acento)
+                                                f"«ler:{origem}» nas permissoes")))
         if sentido["de"] == "jogo.memoria":
             if memoria != "pede":
                 erros.append(((*caminho, "de"), (f"lê a memória com a leitura_de_memoria "
@@ -876,7 +850,6 @@ def _semantica(dados: dict[str, Any], erros: Erros) -> Receita:
 
 
 def ler_receita(bruto: bytes | str) -> Receita:
-    """A receita do texto, ou :class:`ReceitaRecusada` com a linha de cada erro."""
     dados_em_bytes = bruto.encode("utf-8") if isinstance(bruto, str) else bruto
     if len(dados_em_bytes) > TAMANHO_MAXIMO:
         linha = dados_em_bytes[:TAMANHO_MAXIMO].count(b"\n") + 1

@@ -1,4 +1,3 @@
-"""O ``install.sh`` e o ``uninstall.sh`` com um Hefesto de mentira: nenhum toca a casa de verdade."""
 from __future__ import annotations
 
 import os

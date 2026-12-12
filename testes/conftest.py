@@ -1,8 +1,3 @@
-"""Com ``HEFESTO_IMERSAO_SEM_PULO=1`` todo pulo vira falha.
-
-O CI liga a variável: a prova que depende do Hefesto (ou do ruff, ou do mypy) e pularia calada
-porque ele não está importável reprova, em vez de passar vazia.
-"""
 from __future__ import annotations
 
 import os

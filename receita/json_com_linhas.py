@@ -1,9 +1,3 @@
-"""O JSON lido com a linha de cada chave e de cada valor, para o erro da receita apontar a linha.
-
-O ``json`` da biblioteca padrão devolve só os valores; aqui cada caminho (as chaves e os índices
-desde a raiz) guarda a linha em que nasce. A chave repetida recusa: no ``json`` ela some calada,
-e a receita que a pessoa lê deixaria de ser a que o motor roda.
-"""
 from __future__ import annotations
 
 import bisect
@@ -20,8 +14,6 @@ _PALAVRAS: dict[str, Any] = {"true": True, "false": False, "null": None}
 
 
 class JsonRecusado(ValueError):
-    """O texto não é JSON, com a linha (contada de 1) em que o defeito aparece."""
-
     def __init__(self, linha: int, mensagem: str) -> None:
         super().__init__(f"linha {linha}: {mensagem}")
         self.linha = linha
@@ -133,7 +125,6 @@ class _Leitor:
 
 
 def ler(texto: str) -> tuple[Any, dict[Caminho, int]]:
-    """O valor do texto JSON e a linha de cada caminho (a da chave, nos objetos)."""
     leitor = _Leitor(texto)
     dado = leitor.valor(())
     leitor.pular_espaco()
@@ -143,7 +134,6 @@ def ler(texto: str) -> tuple[Any, dict[Caminho, int]]:
 
 
 def linha_de(linhas: dict[Caminho, int], caminho: Caminho) -> int:
-    """A linha do caminho, ou a do pai mais perto que tem linha (o campo que falta)."""
     while caminho not in linhas and caminho:
         caminho = caminho[:-1]
     return linhas.get(caminho, 1)

@@ -1,61 +1,3 @@
-"""A saída pela porta das modificações: só o que muda, renovado a tempo e sob o teto do tato vivo.
-
-Cada tique recebe o vencedor de cada vaga e escreve a diferença: ``vibracao.set`` (o motor
-esquerdo é o ``forte``, o direito o ``fraco``, e o par se renova antes dos 3 s da porta),
-``gatilho.set`` com os nomes do ``trigger.set``, ``luz.set``, ``haptica.tocar``, ``som.tocar`` (o
-som da caixa pelo id, ou o recorte do estalo do jogo pelo ``t`` do ``jogo.som``) e ``leds.set``
-(as luzes de jogador por máscara e prazo) e ``mira.peso`` (o ganho do giroscópio, com prazo, renovado
-enquanto o efeito vale e fora do teto, que é do tato). O teto é o do tato vivo, 12 escritas por segundo em
-cada controle e 40 no total: o que passa espera o tique seguinte, e o valor mais novo é o que sai.
-Quando a porta não conhece ``haptica.tocar``, o padrão cai no motor, pelo envelope, e quem pediu
-o mede de novo contra o motor do jogo (``pelo_motor``); quando não
-conhece ``som.tocar`` ou ``leds.set``, aquele efeito se cala. A escrita que a porta recusa com
-``-32011`` (mais fraca que o pedido vivo no canal) não ficou escrita: ela vai a quem a pediu, o
-mesmo valor não se repete enquanto continuar pedido, e a conta volta ao que a porta aceitou antes,
-que segue no controle e recebe o zero quando o canal se solta ou a extensão sai. O ``mira.peso``
-recusado com ``-32013`` (o jogo de anticheat sem a chave) vai a quem o pediu e não se repete, e a
-porta que não o conhece (ou não deu a permissão) cala o peso da mira.
-
-O teto da porta, ``-32014``, não deixa a escrita registrada: o pedido volta ao que havia, entra nos
-adiados e se tenta de novo no tique em que a conta da extensão diz que cabe; o motivo é «teto», dito
-ao fim do efeito que nunca coube. O som e as luzes de jogador só contam como tocados com a escrita
-aceita. As outras recusas sem tratamento (sem permissão, sem ponte) se tentam de novo só no prazo
-de :data:`RENOVA_MS`, nunca por tique, e a linha do diário sai uma vez por efeito e por motivo. Tudo
-isso vale por controle: a conta é da identidade do controle, no cabo e no rádio.
-
-O ``luz.set`` e o ``gatilho.set`` de um efeito com ``dura_ms`` levam ``ate_ms``, o que resta do
-efeito quando a escrita sai: a porta devolve o que havia quando o prazo vence, sem depender da
-extensão viva. A entrada da luz sai da conta quando o efeito acaba, e o mesmo pedido que vier depois
-se escreve de novo; o efeito novo que chega com o anterior ainda vivo também se escreve, com o prazo
-dele. A porta que devolve diz ``devolve: true`` na resposta ao pedido com prazo, e
-para esse controle o ``Off`` do fim do gatilho não se escreve; a que não diz recebe o ``Off`` de
-sempre.
-
-Um pedido vivo que só anda nos parâmetros contínuos (força, batimento, brilho) só se reescreve
-quando a mudança se sente: um degrau de :data:`DEGRAUS` desde o que está no controle, no máximo uma
-vez por :data:`INTERVALO_DO_DEGRAU_MS` em cada canal e controle, e só com :data:`VAGA_DO_EVENTO`
-escritas ainda livres no teto. O efeito novo, o zero e a passagem por zero saem no tique deles.
-A batida do padrão que se repete, desenhada no motor pelo envelope, conta no teto: só liga com
-:data:`VAGA_DO_EVENTO` escritas livres e mais a do zero que a encerra, e a que não cabe se adia,
-nunca o evento.
-
-O Som baixinho (a fonte «só o jogo» no alto-falante de cada controle, com o Volume dele) vai pelo
-``alto_falante.ligar`` (:meth:`Saida.ligar_o_alto_falante`), do mesmo jeito: um pedido por controle,
-renovado a cada :data:`RENOVA_MS`, solto pelo vazio quando o controle sai do pedido e na saída da
-extensão; a porta que cede diz o motivo, e a que não conhece o pedido o cala.
-
-O Som no corpo e os Gatilhos que vibram vão pelo ``corpo.ligar`` (:meth:`Saida.ligar_o_corpo`), um
-pedido por controle com o prazo :data:`ATE_MS_DO_CORPO`, renovado a cada :data:`RENOVA_MS` e no
-tique em que muda; o controle que sai do pedido recebe o vazio, que o solta. A recusa vai a quem
-pediu e se tenta de novo no prazo da renovação; a porta que não conhece o pedido, ou que não deu a
-permissão ``escrever:corpo``, cala os dois.
-
-O gatilho de um efeito sem ``dura_ms`` (o que vale enquanto a regra vale) vai à porta com o prazo
-:data:`ATE_MS_DO_GATILHO_CONTINUO` e se renova a cada :data:`RENOVA_MS` enquanto vence a vaga: a porta
-solta o pedido sem prazo que ninguém renova, e a extensão que morre não deixa o gatilho preso. Esse
-gatilho nunca conta como «devolvido» pela porta: ao acabar, o ``Off`` sai na hora e o gatilho volta ao
-que o perfil diz, não ao fim do prazo.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -105,8 +47,6 @@ Vencedores = dict[Vaga, Pedido]
 
 
 def motivo_da_recusa(codigo: Any, dados: Any) -> str:
-    """Por que a porta não escreveu, numa palavra: o ``motivo`` que ela devolve, o Modo Nativo, a
-    outra extensão mais forte ou o código do erro."""
     if isinstance(dados, dict):
         motivo = dados.get("motivo")
         if isinstance(motivo, str) and MOTIVO_DA_PORTA.match(motivo):
@@ -123,8 +63,6 @@ def motivo_da_recusa(codigo: Any, dados: Any) -> str:
 
 
 class Saida:
-    """O que já foi escrito em cada controle, e a conta do teto."""
-
     def __init__(self, pedir: Pedir, diario: Callable[[str], None] | None = None,
                  recusado: Recusado | None = None,
                  pelo_motor: Callable[[Vencedores], Vencedores] | None = None) -> None:
@@ -229,7 +167,7 @@ class Saida:
         try:
             resposta = await self._pedir(metodo, enviado)
         except (RuntimeError, OSError, asyncio.TimeoutError) as exc:
-            codigo = getattr(exc, "codigo", None)  # (noqa-acento)
+            codigo = getattr(exc, "codigo", None)
             dados = getattr(exc, "dados", None)
             if codigo == TETO_CHEIO:
                 self._desfazer(chave, antes, fim_antes)
@@ -275,7 +213,6 @@ class Saida:
         return True
 
     def _dizer(self, chave: Chave, frase: str, motivo: str) -> None:
-        """A linha da recusa vai ao diário uma vez por efeito e por motivo, não a cada tentativa."""
         marca = (chave, motivo, self._quem.get(chave))
         if marca not in self._ditas:
             self._ditas.add(marca)
@@ -288,22 +225,16 @@ class Saida:
 
     def tirar_os_desfechos(self) -> tuple[list[tuple[str, str]], list[tuple[str, str, str]],
                                           list[tuple[str, str]]]:
-        """As escritas que a porta aceitou desde a última chamada, ``(uniq, canal da escrita)``,
-        as recusadas com a frase dela, ``(uniq, canal da escrita, frase)``, e as que o teto da
-        extensão adiou, ``(uniq, canal da escrita)``."""
         aceitas, self.aceitas_do_tique = self.aceitas_do_tique, []
         frases, self.frases_do_tique = self.frases_do_tique, []
         adiadas, self.adiadas_do_tique = self.adiadas_do_tique, []
         return aceitas, frases, adiadas
 
     def tirar_os_corpos(self) -> list[tuple[str, str]]:
-        """Os pedidos do corpo que a porta aceitou desde a última chamada: ``(uniq, parte)``."""
         corpos, self.corpos_do_tique = self.corpos_do_tique, []
         return corpos
 
     async def ligar_o_corpo(self, t_ms: float, desejados: dict[str, dict[str, Any]]) -> None:
-        """O ``corpo.ligar`` de cada controle em ``desejados`` (``{uniq: {som_no_corpo?,
-        gatilhos?}}``) que mudou ou vence a renovação, e o vazio no que saiu do pedido."""
         if self.sem_corpo:
             return
         querem = {uniq for uniq, pedido in desejados.items() if pedido}
@@ -325,7 +256,7 @@ class Saida:
                 await self._pedir("corpo.ligar", {"uniq": uniq, **pedido,
                                                   "ate_ms": ATE_MS_DO_CORPO})
             except (RuntimeError, OSError, asyncio.TimeoutError) as exc:
-                codigo = getattr(exc, "codigo", None)  # (noqa-acento)
+                codigo = getattr(exc, "codigo", None)
                 if codigo in (METODO_DESCONHECIDO, SEM_PERMISSAO):
                     self.sem_corpo = True
                     self.corpos.clear()
@@ -341,9 +272,6 @@ class Saida:
                                         if parte in pedido)
 
     async def ligar_o_alto_falante(self, t_ms: float, desejados: dict[str, dict[str, Any]]) -> None:
-        """O ``alto_falante.ligar`` de cada controle em ``desejados`` (``{uniq: {fonte, volume}}``)
-        que mudou ou vence a renovação, e o vazio no que saiu do pedido, que o solta. A porta que
-        cede (``cedeu``) diz o motivo, e o pedido se tenta de novo na renovação."""
         if self.sem_alto_falante:
             return
         querem = {uniq for uniq, pedido in desejados.items() if pedido}
@@ -366,7 +294,7 @@ class Saida:
                 resposta = await self._pedir("alto_falante.ligar", {
                     "uniq": uniq, **pedido, "ate_ms": ATE_MS_DO_ALTO_FALANTE})
             except (RuntimeError, OSError, asyncio.TimeoutError) as exc:
-                codigo = getattr(exc, "codigo", None)  # (noqa-acento)
+                codigo = getattr(exc, "codigo", None)
                 if codigo in (METODO_DESCONHECIDO, SEM_PERMISSAO):
                     self.sem_alto_falante = True
                     self.altos.clear()
@@ -384,13 +312,10 @@ class Saida:
                                               motivo_da_recusa(None, resposta)))
 
     def tirar_as_recusas(self) -> list[tuple[str, str, str]]:
-        """As recusas da porta desde a última chamada: ``(uniq, canal da escrita, motivo)``."""
         recusas, self.recusas_do_tique = self.recusas_do_tique, []
         return recusas
 
     def _efeito_da_escrita(self, chave: Chave, metodo: str, zero: bool) -> str | None:
-        """O nome do efeito que a escrita toca, para a porta o dizer à janela: o do pedido mais
-        novo entre os que a fazem; o zero que cala o efeito leva o nome que ele tinha."""
         if metodo not in METODOS_COM_EFEITO:
             return None
         quem = self._quem.get(chave)
@@ -432,19 +357,19 @@ class Saida:
                 forca = p["forca"]
                 marca: tuple[Any, ...] = (canal, lado, pedido.efeito, pedido.inicio_ms,
                                           pedido.regra, forca)
-                if "padrao" in p:  # (noqa-acento)
-                    envelope = catalogo.envelope(p["padrao"], t_ms - p["inicio_ms"], p["bpm"],  # (noqa-acento)
+                if "padrao" in p:
+                    envelope = catalogo.envelope(p["padrao"], t_ms - p["inicio_ms"], p["bpm"],
                                                  p.get("escala_ms"))
                     forca *= envelope
-                    repete = catalogo.PADROES[p["padrao"]].repete  # (noqa-acento)
+                    repete = catalogo.PADROES[p["padrao"]].repete
                     marca += (p["bpm"],) if repete else (envelope,)
                 no_motor.setdefault(uniq, set()).add(marca)
                 atual = motores.setdefault(uniq, {"esquerdo": 0.0, "direito": 0.0})
                 atual[lado] = max(atual[lado], forca)
             elif canal == "haptica":
-                self._formas[p["padrao"]] = p.get("escala_ms")  # (noqa-acento)
+                self._formas[p["padrao"]] = p.get("escala_ms")
                 desejo[(uniq, "haptica", lado)] = ("haptica.tocar", {
-                    "uniq": uniq, "id": p["padrao"], "forca": round(p["forca"], 3),  # (noqa-acento)
+                    "uniq": uniq, "id": p["padrao"], "forca": round(p["forca"], 3),
                     "bpm": round(p["bpm"]), "lado": lado, "ate_ms": ATE_MS_DA_HAPTICA}, False)
             elif canal == "gatilho":
                 nome, valores = p["trigger"]
@@ -504,7 +429,6 @@ class Saida:
             self._motor_em_dia[chave[0]] = self._no_motor[chave[0]]
 
     async def aplicar(self, t_ms: float, vencedores: dict[Vaga, Pedido]) -> None:
-        """Escreve o que mudou desde o tique anterior, sob o teto."""
         desejo = self._desejado(t_ms, vencedores)
         self.recusados = {chave: params for chave, params in self.recusados.items()
                           if chave in desejo and self._sem_marca(desejo[chave][1]) == params}
@@ -598,8 +522,6 @@ class Saida:
         return not self.sem_haptica
 
     async def _registrar(self) -> bool:
-        """Registra o catálogo na porta antes do primeiro toque e depois de ela o perder; o padrão
-        que não se repete vai na duração pedida agora."""
         self._registradas = {}
         for nome in catalogo.PADROES:
             if not await self._registrar_um(nome, self._formas.get(nome)):
@@ -608,8 +530,6 @@ class Saida:
         return True
 
     async def _registrar_um(self, nome: str, escala_ms: float | None) -> bool:
-        """O padrão ``nome`` na duração ``escala_ms``: o mesmo ``id`` registrado de novo troca os
-        golpes dele na porta."""
         escolhido = catalogo.padrao(nome, escala_ms)
         try:
             await self._pedir("haptica.registrar", {"id": nome, "golpes": catalogo.golpes(escolhido),
@@ -634,7 +554,7 @@ class Saida:
         try:
             await self._pedir("mira.peso", params)
         except (RuntimeError, OSError, asyncio.TimeoutError) as exc:
-            codigo = getattr(exc, "codigo", None)  # (noqa-acento)
+            codigo = getattr(exc, "codigo", None)
             self._anotar_a_recusa(chave, codigo, getattr(exc, "dados", None))
             if codigo == NAO_ESCREVEU:
                 self._desfazer(chave, antes)
@@ -649,9 +569,6 @@ class Saida:
                     codigo, getattr(exc, "dados", None)))
 
     def prazo_ms(self, t_ms: float) -> float | None:
-        """Em quantos ms a saída tem o que fazer sem evento nenhum: ``0`` já (escrita viva, recusa
-        por tentar de novo ou ``corpo.ligar`` por mudar), a renovação mais próxima do
-        ``corpo.ligar`` de cada controle, ou ``None`` quando não há prazo."""
         if self._no_teto or self._falhou or any(
                 self._viva_no_controle(chave, params) for chave, (_, params) in self.escrito.items()):
             return 0.0
@@ -693,10 +610,6 @@ class Saida:
         return canal == "mira"
 
     async def soltar_tudo(self, t_ms: float) -> None:
-        """O zero em tudo que ficou escrito: a extensão que sai não deixa o controle vibrando.
-
-        O zero que a porta recusou antes se tenta uma vez mais: é a última escrita da extensão.
-        """
         self.recusados.clear()
         pedidos, self.pedidos_do_corpo = self.pedidos_do_corpo, None
         altos, self.pedidos_do_alto_falante = self.pedidos_do_alto_falante, None

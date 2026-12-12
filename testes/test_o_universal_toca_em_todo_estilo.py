@@ -1,10 +1,3 @@
-"""O Modo imersão toca em todo estilo (16/11/2026).
-
-O Som no corpo e os Gatilhos que vibram são da extensão: cada controle que sente recebe o
-``corpo.ligar`` da porta, renovado antes do prazo, em todo preset e com toda receita. O coração, o
-alívio, o susto e o peso da mira seguem só no Terror. Vale de um a quatro controles, na mesa
-misturada de cabo e rádio, em qualquer ordem, com o controle saindo e voltando.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -35,10 +28,6 @@ def _mesa(transportes: str, ordem: int = 0) -> list[dict[str, Any]]:
 
 
 class PortaDoCorpo(EscritasDeMentira):
-    """A porta de mentira com os controles e o ``corpo.ligar`` da porta de verdade: o prazo de 1 a
-    10000 ms, o tipo um dos padrões dos motores, o vazio que solta e o ``-32011`` do Modo Nativo
-    nos controles de ``nativos``."""
-
     def __init__(self, controles: list[dict[str, Any]], nativos: frozenset[str] = frozenset(),
                  sem_o_metodo: bool = False) -> None:
         super().__init__(com_haptica=True, com_som=True)
@@ -235,13 +224,13 @@ def test_a_saida_da_extensao_solta_o_corpo_de_cada_controle() -> None:
 
 def test_o_manifesto_pede_o_corpo_e_a_janela_tem_os_dois_com_o_padrao_da_extensao() -> None:
     manifesto = json.loads((RAIZ / "hefesto-mod.json").read_text(encoding="utf-8"))
-    assert "escrever:corpo" in manifesto["permissoes"]  # (noqa-acento)
-    opcoes = {o["id"]: o for o in manifesto["opcoes"]}  # (noqa-acento)
-    assert opcoes[ajustes.SOM_NO_CORPO]["padrao"] == ajustes.PADRAO_DO_SOM_NO_CORPO  # (noqa-acento)
-    assert opcoes[ajustes.GATILHOS_QUE_VIBRAM]["padrao"] == ajustes.PADRAO_DOS_GATILHOS  # (noqa-acento)
+    assert "escrever:corpo" in manifesto["permissoes"]
+    opcoes = {o["id"]: o for o in manifesto["opcoes"]}
+    assert opcoes[ajustes.SOM_NO_CORPO]["padrao"] == ajustes.PADRAO_DO_SOM_NO_CORPO
+    assert opcoes[ajustes.GATILHOS_QUE_VIBRAM]["padrao"] == ajustes.PADRAO_DOS_GATILHOS
     tipo = opcoes[ajustes.TIPO_DOS_GATILHOS]
     assert tipo["escolhas"] == list(ajustes.TIPOS_DOS_GATILHOS)
-    assert tipo["padrao"] == ajustes.TIPO_PADRAO_DOS_GATILHOS  # (noqa-acento)
+    assert tipo["padrao"] == ajustes.TIPO_PADRAO_DOS_GATILHOS
     for ident in (ajustes.SOM_NO_CORPO, ajustes.GATILHOS_QUE_VIBRAM, ajustes.TIPO_DOS_GATILHOS):
         assert opcoes[ident]["grupo"] == "Efeitos"
     vibracao = pytest.importorskip(

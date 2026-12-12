@@ -1,4 +1,3 @@
-"""O manifesto pede o que as receitas usam e o Hefesto aceita, e a porta os assina."""
 from __future__ import annotations
 
 import asyncio
@@ -32,7 +31,7 @@ def _o_que_se_le() -> set[str]:
     for arquivo in _receitas():
         receita = ler_receita(arquivo.read_bytes())
         lidos |= servidor._lidos(receita) | servidor.topicos_do_caminho(receita)
-        lidos |= {p.removeprefix("ler:") for p in receita.dados.get("permissoes", [])}  # (noqa-acento)
+        lidos |= {p.removeprefix("ler:") for p in receita.dados.get("permissoes", [])}
     return lidos
 
 
@@ -44,7 +43,7 @@ def _canais_escritos() -> set[str]:
 
 
 def test_todo_topico_que_a_receita_le_esta_no_manifesto_e_na_porta() -> None:
-    permissoes = set(_manifesto()["permissoes"])  # (noqa-acento)
+    permissoes = set(_manifesto()["permissoes"])
     lidos = _o_que_se_le()
     assert {"jogo.som", "microfone.nivel", "jogo.tela", "jogo.identidade"} <= lidos
     assert sorted(t for t in lidos if f"ler:{t}" not in permissoes) == []
@@ -52,7 +51,7 @@ def test_todo_topico_que_a_receita_le_esta_no_manifesto_e_na_porta() -> None:
 
 
 def test_todo_canal_que_a_receita_escreve_esta_no_manifesto() -> None:
-    permissoes = set(_manifesto()["permissoes"])  # (noqa-acento)
+    permissoes = set(_manifesto()["permissoes"])
     canais = _canais_escritos()
     assert {"haptica", "som", "leds"} <= canais
     assert sorted(c for c in canais if f"escrever:{c}" not in permissoes) == []
@@ -71,7 +70,7 @@ def test_o_coracao_e_o_susto_tocam_a_partir_do_jogo_som() -> None:
     linha += [(18_000, som("direito", 0.45, 1234.5))]
     motor, porta = _universal(), EscritasDeMentira(com_haptica=True, com_som=True)
     _correr(motor, porta, 19_000, linha)
-    padroes = {p["id"] for _, p in porta.de("haptica.tocar")}  # (noqa-acento)
+    padroes = {p["id"] for _, p in porta.de("haptica.tocar")}
     assert {"coracao", "susto"} <= padroes
     assert [p["som"] for _, p in porta.de("som.tocar")] == ["recorte"]
 

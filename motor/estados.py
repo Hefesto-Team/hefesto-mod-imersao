@@ -1,4 +1,3 @@
-"""Os estados da cena e os acumuladores: a histerese, o tempo mínimo e a meia-vida."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -6,9 +5,6 @@ from dataclasses import dataclass
 
 @dataclass
 class Estado:
-    """Um estado que liga quando o ``quando`` vale e só desliga fora da histerese e depois do
-    tempo mínimo ligado."""
-
     minimo_ms: float = 0.0
     ligado: bool = False
     ligou_em: float = 0.0
@@ -23,7 +19,6 @@ class Estado:
 
 
 def continua_com_histerese(op: str, esquerda: float, direita: float, histerese: float) -> bool:
-    """A comparação afrouxada pela histerese: ``x > k`` segue valendo até ``x`` cair a ``k - h``."""
     if op in (">", ">="):
         return esquerda > direita - histerese
     return esquerda < direita + histerese
@@ -31,8 +26,6 @@ def continua_com_histerese(op: str, esquerda: float, direita: float, histerese: 
 
 @dataclass
 class Acumulador:
-    """Sobe um passo a cada evento e cai pela metade a cada meia-vida, de 0 a 1."""
-
     passo: float
     meia_vida_ms: float
     valor: float = 0.0

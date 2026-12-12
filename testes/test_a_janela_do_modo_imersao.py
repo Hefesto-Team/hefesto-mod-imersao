@@ -1,4 +1,3 @@
-"""A janela do Modo imersão: cada ajuste das abas muda o que a extensão escreve no controle."""
 from __future__ import annotations
 
 import asyncio
@@ -46,11 +45,11 @@ def _manifesto() -> dict[str, Any]:
 
 
 def _opcoes() -> dict[str, dict[str, Any]]:
-    return {o["id"]: o for o in _manifesto()["opcoes"]}  # (noqa-acento)
+    return {o["id"]: o for o in _manifesto()["opcoes"]}
 
 
 def _padroes() -> dict[str, Any]:
-    return {o["id"]: o["padrao"] for o in _manifesto()["opcoes"] if "padrao" in o}  # (noqa-acento)
+    return {o["id"]: o["padrao"] for o in _manifesto()["opcoes"] if "padrao" in o}
 
 
 def _escrito(opcoes: dict[str, Any], linha: list[Any], ate_ms: int,
@@ -66,47 +65,47 @@ def _primeiro_estalo(porta: EscritasDeMentira) -> int:
 
 def _sustos(porta: EscritasDeMentira) -> tuple[bool, bool]:
     return (bool(porta.de("som.tocar")),
-            any(p["id"] == "susto" for _, p in porta.de("haptica.tocar")))  # (noqa-acento)
+            any(p["id"] == "susto" for _, p in porta.de("haptica.tocar")))
 
 
 def _coracoes(porta: EscritasDeMentira) -> list[float]:
     return [t for t, p in porta.de("haptica.tocar")
-            if p["id"] == "coracao" and p["forca"] > 0]  # (noqa-acento)
+            if p["id"] == "coracao" and p["forca"] > 0]
 
 
 def test_as_abas_seguem_a_ordem_do_desenho_e_o_hefesto_aceita_a_janela() -> None:
     manifesto = _manifesto()
-    grupos = ([a["grupo"] for a in manifesto["acoes"]] + [o["grupo"] for o in manifesto["opcoes"]]  # (noqa-acento)
+    grupos = ([a["grupo"] for a in manifesto["acoes"]] + [o["grupo"] for o in manifesto["opcoes"]]
               + [manifesto["aparelhos_acoes"]["grupo"], manifesto["aparelhos_controles"]["grupo"]])
     assert manifesto["abas"] == ABAS
     assert set(grupos) == set(ABAS)
-    assert [o["grupo"] for o in manifesto["opcoes"]] == sorted(  # (noqa-acento)
-        (o["grupo"] for o in manifesto["opcoes"]), key=ABAS.index)  # (noqa-acento)
-    assert "pagina" not in manifesto and not (RAIZ / "estudio").exists()  # (noqa-acento)
-    assert all(o.get("dica") for o in manifesto["opcoes"])  # (noqa-acento)
+    assert [o["grupo"] for o in manifesto["opcoes"]] == sorted(
+        (o["grupo"] for o in manifesto["opcoes"]), key=ABAS.index)
+    assert "pagina" not in manifesto and not (RAIZ / "estudio").exists()
+    assert all(o.get("dica") for o in manifesto["opcoes"])
     do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
     lido = do_hefesto.ler_manifesto(RAIZ)
-    assert [o.id for o in lido.opcoes] == [o["id"] for o in manifesto["opcoes"]]  # (noqa-acento)
+    assert [o.id for o in lido.opcoes] == [o["id"] for o in manifesto["opcoes"]]
     assert [a.id for a in lido.acoes] == [ajustes.ACAO_DE_VER_A_TELA, ajustes.ACAO_DE_PARAR_DE_VER,
                                           *ajustes.TESTES]
 
 
 def test_cada_ajuste_da_extensao_e_uma_opcao_da_janela_com_o_mesmo_padrao() -> None:
     opcoes = _opcoes()
-    assert opcoes[ajustes.FORCA]["padrao"] == ajustes.FORCA_PADRAO  # (noqa-acento)
+    assert opcoes[ajustes.FORCA]["padrao"] == ajustes.FORCA_PADRAO
     assert ajustes.PARA_QUEM not in opcoes
     assert (opcoes[ajustes.AJUSTE]["rotulo"], opcoes[ajustes.AJUSTE]["escolhas"],
-            opcoes[ajustes.AJUSTE]["padrao"]) == (  # (noqa-acento)
+            opcoes[ajustes.AJUSTE]["padrao"]) == (
         "Ajuste", [ajustes.AUTOMATICO, ajustes.SEMPRE_O_UNIVERSAL], ajustes.AUTOMATICO)
     assert opcoes[ajustes.FORCA]["rotulo"] == "Intensidade"
     assert ajustes.SENTIDO_DA_TELA not in opcoes
     for ident, (_, padrao) in ajustes.SENTIDOS.items():
         if ident == ajustes.SENTIDO_DA_TELA:
             continue
-        assert (opcoes[ident]["grupo"], opcoes[ident]["cartao"], opcoes[ident]["padrao"]) == (  # (noqa-acento)
+        assert (opcoes[ident]["grupo"], opcoes[ident]["cartao"], opcoes[ident]["padrao"]) == (
             "Sentir", "O que ele escuta", padrao)
     for ident in ajustes.CANAIS:
-        assert (opcoes[ident]["grupo"], opcoes[ident]["cartao"], opcoes[ident]["padrao"]) == (  # (noqa-acento)
+        assert (opcoes[ident]["grupo"], opcoes[ident]["cartao"], opcoes[ident]["padrao"]) == (
             "Sentir", "O que o controle sente", True)
     assert opcoes["peso_da_mira"]["grupo"] == "Efeitos"
 
@@ -154,9 +153,9 @@ def test_cada_efeito_da_aba_efeitos_muda_o_que_sai() -> None:
     assert _sustos(_escrito({"susto_no_tato": False}, SUSTO, 19_000)) == (True, False)
     assert not _escrito({"impacto_nos_gatilhos": False}, GOLPE, 600).de("gatilho.set")
     assert not _escrito({"luz_do_dano": False}, RAJADA, 2000, QUATRO_CONTROLES).de("luz.set")
-    assert not _coracoes(_escrito({"coracao": 0}, TENSO, 20_000))  # (noqa-acento)
-    forte, fraco = (max(p["forca"] for t, p in _escrito({"coracao": c}, TENSO, 20_000).de(  # (noqa-acento)
-        "haptica.tocar") if p["id"] == "coracao") for c in (100, 50))  # (noqa-acento)
+    assert not _coracoes(_escrito({"coracao": 0}, TENSO, 20_000))
+    forte, fraco = (max(p["forca"] for t, p in _escrito({"coracao": c}, TENSO, 20_000).de(
+        "haptica.tocar") if p["id"] == "coracao") for c in (100, 50))
     assert fraco == pytest.approx(forte / 2, rel=0.05)
 
 
@@ -167,8 +166,6 @@ def test_o_clima_tenso_mais_baixo_liga_o_coracao_mais_cedo() -> None:
 
 
 def test_o_golpe_vai_a_quem_levou_mesmo_com_o_todos_de_antes_no_arquivo() -> None:
-    """A janela sem «O golpe vai para» (16/11/2026): o golpe vai a quem levou, e o «Todos os
-    controles» que ficou no arquivo de antes não o espalha."""
     for valores in ({}, {ajustes.PARA_QUEM: "Todos os controles"}):
         escrito = _escrito(valores, RAJADA, 2000, QUATRO_CONTROLES)
         assert {p["uniq"] for _, p in escrito.de("luz.set")} == {TRES}
@@ -199,9 +196,9 @@ def test_toda_receita_de_fabrica_le_as_abas_efeitos_e_susto_com_o_padrao_da_jane
     assert pedidas <= set(declaradas)
     for ident in set(efeitos) & set(declaradas):
         entrada, opcao = declaradas[ident], efeitos[ident]
-        assert (entrada["tipo"], entrada["padrao"]) == (opcao["tipo"], opcao["padrao"])  # (noqa-acento)
-        assert (entrada.get("minimo"), entrada.get("maximo")) == (  # (noqa-acento)
-            opcao.get("minimo"), opcao.get("maximo"))  # (noqa-acento)
+        assert (entrada["tipo"], entrada["padrao"]) == (opcao["tipo"], opcao["padrao"])
+        assert (entrada.get("minimo"), entrada.get("maximo")) == (
+            opcao.get("minimo"), opcao.get("maximo"))
 
 
 def _no_dungeons(opcoes: dict[str, Any], linha: list[Any], ate_ms: int) -> EscritasDeMentira:
@@ -218,9 +215,9 @@ def test_no_dungeons_a_janela_no_padrao_escreve_o_mesmo_e_cada_efeito_muda_o_que
         assert _no_dungeons(padroes, linha, ate).escritas == _no_dungeons({}, linha, ate).escritas
     assert _sustos(_no_dungeons({"susto_no_alto_falante": False}, susto, 9000)) == (False, True)
     assert _sustos(_no_dungeons({"susto_no_tato": False}, susto, 9000)) == (True, False)
-    assert not _coracoes(_no_dungeons({"coracao": 0}, susto, 9000))  # (noqa-acento)
-    acelerados = [(c, {p["forca"] for _, p in _no_dungeons({"clima": c}, susto, 9000).de(  # (noqa-acento)
-        "haptica.tocar") if p["id"] == "coracao"}) for c in (35, 90)]  # (noqa-acento)
+    assert not _coracoes(_no_dungeons({"coracao": 0}, susto, 9000))
+    acelerados = [(c, {p["forca"] for _, p in _no_dungeons({"clima": c}, susto, 9000).de(
+        "haptica.tocar") if p["id"] == "coracao"}) for c in (35, 90)]
     assert [(c, 0.75 in forcas) for c, forcas in acelerados] == [(35, True), (90, False)]
     assert _primeiro_estalo(_no_dungeons({"golpe_com_lado": 35}, estalo, 600)) == round(0.3 * 255)
     impactos = [p for _, p in _no_dungeons({"impacto_nos_gatilhos": False}, LINHA_DO_GATILHO,
@@ -232,7 +229,7 @@ def test_no_dungeons_a_janela_no_padrao_escreve_o_mesmo_e_cada_efeito_muda_o_que
 
 
 ESTALO_CRU = json.dumps({
-    "formato": 1, "motor": ">=1,<2", "permissoes": ["ler:jogo.som"],  # (noqa-acento)
+    "formato": 1, "motor": ">=1,<2", "permissoes": ["ler:jogo.som"],
     "sentidos": {"estalo": {"de": "jogo.som", "especie": "evento", "nome": "jogo.som"}},
     "efeitos": {"tranco": {"canal": "motor", "lado": "ambos", "forca": 0.5, "dura_ms": 100}},
     "regras": [{"quando": "estalo", "entao": "tranco", "para": "todos"}]})
@@ -308,7 +305,7 @@ def test_a_cor_do_dano_e_o_intervalo_do_susto_mudam_o_que_sai(arquivo: Path) -> 
     (("efeitos", "vermelho", "cor"), "vermelho", "pede uma cor"),
     (("regras", 7, "espera_ms"), "$cor_do_dano * 1000", "é uma cor e não entra em conta"),
     (("regras", 7, "espera_ms"), "$sem_entrada * 1000", "que não existe"),
-    (("entradas", "cor_do_dano", "padrao"), "vermelho", "padrão #rrggbb"),  # (noqa-acento)
+    (("entradas", "cor_do_dano", "padrao"), "vermelho", "padrão #rrggbb"),
 ], ids=["cor-que-nao-e-cor", "cor-fora-da-forma", "cor-na-conta", "entrada-que-falta",
         "padrao-da-cor-fora-da-forma"])
 def test_a_receita_recusa_a_cor_e_o_intervalo_fora_da_forma(onde: tuple[Any, ...], valor: Any,
@@ -325,9 +322,9 @@ def test_a_receita_recusa_a_cor_e_o_intervalo_fora_da_forma(onde: tuple[Any, ...
 def test_a_cor_mora_nos_efeitos_e_o_intervalo_no_susto_com_o_padrao_de_antes() -> None:
     opcoes = _opcoes()
     cor, intervalo = opcoes["cor_do_dano"], opcoes["intervalo_do_susto"]
-    assert (cor["tipo"], cor["padrao"], cor["grupo"]) == ("cor", "#ff0000", "Efeitos")  # (noqa-acento)
+    assert (cor["tipo"], cor["padrao"], cor["grupo"]) == ("cor", "#ff0000", "Efeitos")
     assert cor["aparece_com"] == {"luz_do_dano": True, "@presente": "cor_do_dano"}
-    assert (intervalo["padrao"], intervalo["unidade"], intervalo["grupo"]) == (5, "s", "Efeitos")  # (noqa-acento)
+    assert (intervalo["padrao"], intervalo["unidade"], intervalo["grupo"]) == (5, "s", "Efeitos")
     assert (cor["cartao"], intervalo["cartao"]) == ("Luz do dano", "Susto")
 
 
@@ -351,7 +348,7 @@ TRES_CONECTADOS: list[dict[str, Any]] = [
 def _ligar(alvo: str, valor: bool) -> dict[str, Any]:
     return {"method": "evento", "params": {
         "topico": "extensao.acao", "nome": "extensao.acao", "uniq": None,
-        "dados": {"mod": "imersao", "acao": "ligar", "alvo": alvo, "valor": valor}}}  # (noqa-acento)
+        "dados": {"mod": "imersao", "acao": "ligar", "alvo": alvo, "valor": valor}}}
 
 
 def _com_os_controles(dados: Path, *eventos: dict[str, Any]
@@ -372,7 +369,7 @@ def _com_os_controles(dados: Path, *eventos: dict[str, Any]
 def test_cada_controle_conectado_e_um_cartao_da_aba_controles_com_a_chave_e_sem_o_uniq(
         tmp_path: Path) -> None:
     manifesto = _manifesto()
-    assert manifesto["aparelhos_acoes"] == {"grupo": "Controles", "acoes": [  # (noqa-acento)
+    assert manifesto["aparelhos_acoes"] == {"grupo": "Controles", "acoes": [
         {"id": "ligar", "rotulo": "Sente os efeitos", "icone": "ligar"}]}
     extensao, porta = _com_os_controles(tmp_path)
     assert [{k: v for k, v in a.items() if k != "controles"}
@@ -432,7 +429,7 @@ def test_o_clima_da_cena_vai_ao_nivel_do_agora_e_so_se_republica_quando_muda(
 
     extensao, janela = _com_os_controles(tmp_path)
     assert janela.estados()[-1]["nivel"] == 0
-    extensao.motor.valores["tensao"] = 0.62  # (noqa-acento)
+    extensao.motor.valores["tensao"] = 0.62
     asyncio.run(extensao.publicar_se_mudou())
     asyncio.run(extensao.publicar_se_mudou())
     assert [e["nivel"] for e in janela.estados()] == [0, 6]
@@ -467,13 +464,11 @@ def test_o_controle_calado_no_meio_do_efeito_solta_o_que_tinha_e_nao_recebe_mais
 
 
 def test_cada_efeito_e_um_cartao_com_o_tipo_dele_e_a_janela_pede_a_faixa_do_alto() -> None:
-    """A janela sem a coluna «Agora» (16/11/2026): o ``agora`` só tem o controle e as linhas, a
-    faixa do alto, sem o nível de 0 a 10 nem a curva do clima."""
     manifesto = _manifesto()
     opcoes = _opcoes()
     assert manifesto["agora"] == ["controle", "linhas"]
     cartoes: dict[str, list[str]] = {}
-    for o in manifesto["opcoes"]:  # (noqa-acento)
+    for o in manifesto["opcoes"]:
         if o.get("grupo") == "Efeitos" and "cartao" in o:
             cartoes.setdefault(o["cartao"], []).append(o["id"])
     assert cartoes["Coração"] == ["coracao", "tipo_do_coracao"]
@@ -494,7 +489,6 @@ def test_cada_efeito_e_um_cartao_com_o_tipo_dele_e_a_janela_pede_a_faixa_do_alto
 
 
 def test_a_chave_da_memoria_so_aparece_com_a_receita_que_le_ou_com_a_chave_ja_ligada() -> None:
-    """D-2511-A-CHAVE-DA-MEMORIA-SO-APARECE-QUANDO-A-RECEITA-LE-OU-JA-ESTA-LIGADA: cada caso."""
     manifesto_do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
     opcoes_do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.opcoes")
     lido = manifesto_do_hefesto.ler_manifesto(RAIZ)

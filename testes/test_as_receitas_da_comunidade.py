@@ -1,10 +1,3 @@
-"""As receitas da comunidade só entram com o índice assinado, e a memória espera a chave do Hefesto.
-
-O índice com a assinatura errada se recusa e nada mais se baixa; a receita trocada depois do CI se
-recusa pela soma; a receita que lê a memória diz isso à página e espera a chave «Memória neste
-jogo» do Hefesto, sem chave própria. A sua e a estudada vencem a da comunidade, e a tela diz de
-onde veio a que vale.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -49,25 +42,23 @@ ESTUDADO = "steam_app_1912410"
 def _receita(chave: str = JOGO, memoria: bool = False) -> dict[str, Any]:
     dados: dict[str, Any] = {
         "formato": 1, "motor": ">=1,<2", "jogo": {"chave": chave},
-        "permissoes": ["ler:jogo.vibracao"],  # (noqa-acento)
+        "permissoes": ["ler:jogo.vibracao"],
         "sentidos": {"rumble": {"de": "jogo.vibracao", "especie": "nivel",
                                 "campo": "pedido.1", "escala": [0, 255]}},
         "efeitos": {"tranco": {"canal": "motor", "forca": 1.0, "lado": "esquerdo"}},
         "regras": [{"quando": "rumble > 0.5", "entao": "tranco"}]}
     if memoria:
-        dados["jogo"]["leitura_de_memoria"] = "pede"  # (noqa-acento)
-        dados["permissoes"].append("ler:jogo.memoria")  # (noqa-acento)
+        dados["jogo"]["leitura_de_memoria"] = "pede"
+        dados["permissoes"].append("ler:jogo.memoria")
         dados["sentidos"]["vida_lida"] = {
             "de": "jogo.memoria", "especie": "nivel", "escala": [0, 100],
-            "leitura": {"tipo": "i32", "modulo": "jogo", "base": "0x40000"}}  # (noqa-acento)
+            "leitura": {"tipo": "i32", "modulo": "jogo", "base": "0x40000"}}
         dados["estados"] = {"vida_baixa": {"quando": "vida_lida < 0.3"}}
         dados["regras"].append({"quando": "vida_baixa", "entao": "tranco"})
     return dados
 
 
 class Repositorio:
-    """O repositório de mentira: o que ``baixar`` serve e os endereços pedidos."""
-
     def __init__(self, receitas: dict[str, dict[str, Any]], semente: bytes = SEMENTE,
                  assinado_em: str = "2026-11-29T10:00:00Z") -> None:
         self.arquivos: dict[str, bytes] = {}
@@ -78,7 +69,7 @@ class Repositorio:
             chave = receita["jogo"]["chave"]
             itens.append({"chave": chave, "arquivo": arquivo, "tamanho": len(bruto),
                           "sha256": hashlib.sha256(bruto).hexdigest(),
-                          "memoria": receita["jogo"].get("leitura_de_memoria") == "pede"})  # (noqa-acento)
+                          "memoria": receita["jogo"].get("leitura_de_memoria") == "pede"})
         indice = json.dumps({"formato": 1, "receitas": itens}).encode("utf-8")
         self.arquivos["indice.json"] = indice
         self.arquivos["indice.json.minisig"] = assinar_minisign(
@@ -382,8 +373,6 @@ def test_sem_internet_a_receita_baixada_fica_e_a_tela_nao_ve_o_erro_cru(tmp_path
 
 
 class _Rede:
-    """O servidor de mentira: o endereço pedido e se ele responde (``404``) ou serve o repositório."""
-
     def __init__(self, repositorio: Repositorio | None = None, no_ar: bool = False) -> None:
         self.repositorio = repositorio
         self.no_ar = no_ar
@@ -398,7 +387,6 @@ class _Rede:
 
 def test_a_falha_do_indice_da_espera_crescente_e_o_indice_que_vem_zera_a_espera(
         tmp_path: Path) -> None:
-    """D-2511-A-BUSCA-DAS-RECEITAS-RECUA-QUANDO-FALHA-E-RESPEITA-O-UNIVERSAL: o recuo da falha."""
     rede = _Rede(Repositorio({ARQUIVO: _receita()}))
     agora = [time.time()]
     aqui = Comunidade(tmp_path, rede.baixar, PUBLICA, lambda: agora[0])
@@ -428,9 +416,6 @@ def test_a_falha_do_indice_da_espera_crescente_e_o_indice_que_vem_zera_a_espera(
                                    http.client.BadStatusLine("")])
 def test_a_resposta_cortada_no_meio_e_falha_da_rede_e_nao_derruba_a_extensao(
         tmp_path: Path, queda: Exception) -> None:
-    """A resposta que a rede corta no meio levanta ``http.client.HTTPException``, que não é
-    ``OSError``: ela começa o recuo como as outras falhas, e a busca de fundo não cai (a tarefa
-    que cai encerra a extensão, e a rede ruim a relançaria em laço)."""
     pedidos: list[str] = []
 
     def baixar(endereco: str, teto: int) -> bytes:

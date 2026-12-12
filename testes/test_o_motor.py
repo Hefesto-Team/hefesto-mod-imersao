@@ -1,8 +1,3 @@
-"""O motor com a porta de mentira: a ordem e o tempo dos efeitos, o mais forte, o teto e a queda.
-
-O relógio é das provas: cada tique é ``k * 1000 / 60`` ms, e o evento entra no primeiro tique
-que chega ao instante dele. As escritas ficam com o instante em que saíram.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -64,7 +59,7 @@ def _vib(forte: int) -> Evento:
 
 def test_o_sentido_le_o_par_da_porta_pelo_indice_e_o_indice_que_falta_nao_vira_zero() -> None:
     motor, saida, escritas = _motor({
-        "permissoes": ["ler:jogo.vibracao"],  # (noqa-acento)
+        "permissoes": ["ler:jogo.vibracao"],
         "sentidos": {"forte": {"de": "jogo.vibracao", "especie": "nivel", "campo": "pedido.1",
                                "escala": [0, 255]},
                      "fraco": {"de": "jogo.vibracao", "especie": "nivel", "campo": "efetivo.0",
@@ -82,10 +77,10 @@ def _perto(t: float, alvo: float) -> bool:
 
 def test_o_estado_que_sobe_e_desce_gera_os_efeitos_na_ordem_e_no_tempo() -> None:
     motor, saida, escritas = _motor({
-        "permissoes": ["ler:jogo.vibracao"],  # (noqa-acento)
-        "sentidos": {"tensao": {"de": "jogo.vibracao", "especie": "nivel", "campo": "pedido.1",  # (noqa-acento)
+        "permissoes": ["ler:jogo.vibracao"],
+        "sentidos": {"tensao": {"de": "jogo.vibracao", "especie": "nivel", "campo": "pedido.1",
                                 "escala": [0, 255]}},
-        "estados": {"perigo": {"quando": "tensao > 0.5", "histerese": 0.1, "minimo_ms": 500}},  # (noqa-acento)
+        "estados": {"perigo": {"quando": "tensao > 0.5", "histerese": 0.1, "minimo_ms": 500}},
         "efeitos": {"pulso": {"canal": "motor", "forca": 0.8, "lado": "esquerdo"},
                     "alivio": {"canal": "luz", "cor": "#00ff00", "dura_ms": 300}},
         "regras": [{"quando": "perigo", "entao": "pulso", "senao": "alivio"}],
@@ -108,7 +103,7 @@ def _cruz(uniq: str = UM) -> Evento:
     return ("botoes", "button.down", uniq, {"botao": "cross"})
 
 
-_CRUZ = {"permissoes": ["ler:botoes"],  # (noqa-acento)
+_CRUZ = {"permissoes": ["ler:botoes"],
          "sentidos": {"cruz": {"de": "botoes", "especie": "evento", "nome": "button.down",
                                "campo": "botao", "igual": "cross"}}}
 
@@ -150,7 +145,7 @@ def test_o_teto_do_tato_vivo_segura_cada_controle_e_o_total(
         monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(saida_do_motor, "DEGRAUS", {})
     motor, saida, escritas = _motor({
-        "permissoes": ["ler:entradas"],  # (noqa-acento)
+        "permissoes": ["ler:entradas"],
         "sentidos": {"l2": {"de": "entradas", "especie": "nivel", "campo": "l2",
                             "escala": [0, 255]}},
         "efeitos": {"aperto": {"canal": "motor", "forca": "l2", "lado": "esquerdo"}},
@@ -172,13 +167,13 @@ def test_o_teto_do_tato_vivo_segura_cada_controle_e_o_total(
 
 
 _CORACAO = {
-    "permissoes": ["ler:entradas"],  # (noqa-acento)
+    "permissoes": ["ler:entradas"],
     "sentidos": {"l2": {"de": "entradas", "especie": "nivel", "campo": "l2",
                         "escala": [0, 255]}},
     "estados": {"apertado": {"quando": "l2 > 0.5"}},
-    "efeitos": {"coracao": {"canal": "haptica", "padrao": "coracao", "forca": 1.0, "bpm": 60,  # (noqa-acento)
+    "efeitos": {"coracao": {"canal": "haptica", "padrao": "coracao", "forca": 1.0, "bpm": 60,
                             "lado": "esquerdo"}},
-    "regras": [{"quando": "apertado", "entao": "coracao"}],  # (noqa-acento)
+    "regras": [{"quando": "apertado", "entao": "coracao"}],
 }
 
 
@@ -197,10 +192,10 @@ def test_sem_haptica_na_porta_o_coracao_cai_no_motor_pelo_envelope() -> None:
 
 def test_o_coracao_que_cai_no_motor_disputa_o_motor_pelo_mais_forte_sem_somar() -> None:
     motor, saida, escritas = _motor({**_CORACAO, "efeitos": {
-        "coracao": {"canal": "haptica", "padrao": "coracao", "forca": 0.5, "bpm": 60,  # (noqa-acento)
+        "coracao": {"canal": "haptica", "padrao": "coracao", "forca": 0.5, "bpm": 60,
                     "lado": "esquerdo"},
         "fundo": {"canal": "motor", "forca": 0.4, "lado": "esquerdo"}},
-        "regras": [{"quando": "apertado", "entao": ["coracao", "fundo"]}]})  # (noqa-acento)
+        "regras": [{"quando": "apertado", "entao": ["coracao", "fundo"]}]})
     _correr(motor, saida, escritas, 1050, [(0, _l2(255))])
     assert [p["forte"] for _, p in escritas.de("vibracao.set")] == [128, 102, 128], \
         "a batida de 0,5 e o fundo de 0,4 dão 0,5; a segunda batida, de 0,35, perde para o fundo"
@@ -211,14 +206,14 @@ def test_com_haptica_na_porta_o_coracao_sai_pelo_padrao_e_solta_com_o_zero() -> 
     _correr(motor, saida, escritas, 1000, [(0, _l2(255)), (500, _l2(0))])
     toques = escritas.de("haptica.tocar")
     assert [(p["id"], p["forca"], p["bpm"]) for _, p in toques] == [
-        ("coracao", 1.0, 60), ("coracao", 0.0, 60)]  # (noqa-acento)
+        ("coracao", 1.0, 60), ("coracao", 0.0, 60)]
     assert _perto(toques[1][0], 500)
     assert not escritas.de("vibracao.set")
 
 
 def test_o_motor_que_segura_se_renova_antes_dos_tres_segundos_da_porta() -> None:
     motor, saida, escritas = _motor({**_CORACAO, "efeitos": {
-        "coracao": {"canal": "motor", "forca": 0.5, "lado": "ambos"}}})  # (noqa-acento)
+        "coracao": {"canal": "motor", "forca": 0.5, "lado": "ambos"}}})
     _correr(motor, saida, escritas, 6000, [(0, _l2(255))])
     vezes = [t for t, p in escritas.de("vibracao.set")]
     assert [p for _, p in escritas.de("vibracao.set")] == [{"uniq": UM, "fraco": 128,
@@ -227,7 +222,7 @@ def test_o_motor_que_segura_se_renova_antes_dos_tres_segundos_da_porta() -> None
 
 
 def test_quem_levou_e_a_lista_de_jogadores_escolhem_o_controle() -> None:
-    golpe = {"permissoes": ["ler:jogo.vibracao"],  # (noqa-acento)
+    golpe = {"permissoes": ["ler:jogo.vibracao"],
              "sentidos": {"golpe": {"de": "jogo.vibracao", "especie": "evento", "campo": "pedido.1",
                                     "escala": [0, 255], "limiar": 0.5}},
              "efeitos": {"tranco": {"canal": "motor", "forca": 1.0, "dura_ms": 200}}}
@@ -255,9 +250,9 @@ def test_o_limiar_dispara_na_subida_e_a_espera_segura_o_repique() -> None:
 def test_o_acumulador_sobe_por_evento_e_cai_pela_meia_vida() -> None:
     motor, _saida, _escritas = _motor({
         **_CRUZ,
-        "derivados": {"tensao": {"acumula": {"sobe_com": ["cruz"], "passo": 0.5,  # (noqa-acento)
+        "derivados": {"tensao": {"acumula": {"sobe_com": ["cruz"], "passo": 0.5,
                                              "meia_vida_ms": 1000}}},
-        "estados": {"perigo": {"quando": "tensao > 0.7"}},  # (noqa-acento)
+        "estados": {"perigo": {"quando": "tensao > 0.7"}},
     })
     vistos: list[tuple[float, float, float]] = []
 
@@ -267,7 +262,7 @@ def test_o_acumulador_sobe_por_evento_e_cai_pela_meia_vida() -> None:
             if k in (0, 6):
                 motor.evento(*_cruz())
             motor.passo(t)
-            vistos.append((t, motor.valores["tensao"], motor.valores["perigo"]))  # (noqa-acento)
+            vistos.append((t, motor.valores["tensao"], motor.valores["perigo"]))
 
     asyncio.run(correr())
     pico = max(v for _, v, _ in vistos)
@@ -292,7 +287,7 @@ def test_o_gatilho_sai_pelo_nome_do_trigger_set_e_solta_no_off() -> None:
 
 def test_o_coracao_e_o_susto_sao_padroes_pcm() -> None:
     taxa = 48_000
-    coracao = efeitos.pcm("coracao", 1000, bpm=60)  # (noqa-acento)
+    coracao = efeitos.pcm("coracao", 1000, bpm=60)
     assert len(coracao) == taxa
     def amostra(a: int, b: int, onda: Any) -> Any:
         return onda[int(a * taxa / 1000):int(b * taxa / 1000)]
@@ -302,12 +297,12 @@ def test_o_coracao_e_o_susto_sao_padroes_pcm() -> None:
     assert not any(amostra(90, 180, coracao)) and not any(amostra(300, 1000, coracao))
     susto = efeitos.pcm("susto", 600)
     assert max(map(abs, amostra(0, 40, susto))) > 10_000 and not any(amostra(300, 600, susto))
-    assert efeitos.envelope("susto", 500) == 0.0 and efeitos.envelope("coracao", 1000, 60) == 1.0  # (noqa-acento)
+    assert efeitos.envelope("susto", 500) == 0.0 and efeitos.envelope("coracao", 1000, 60) == 1.0
 
 
 def test_o_laco_roda_perto_de_60_hz_e_solta_tudo_ao_parar() -> None:
     motor, saida, escritas = _motor({**_CORACAO, "efeitos": {
-        "coracao": {"canal": "motor", "forca": 1.0}}})  # (noqa-acento)
+        "coracao": {"canal": "motor", "forca": 1.0}}})
     passos = 0
     original = motor.passo
 
@@ -355,8 +350,6 @@ def test_dois_danos_iguais_separados_por_30_s_escrevem_a_luz_duas_vezes_com_o_pr
 @pytest.mark.parametrize("devolve", [True, False])
 def test_o_impacto_leva_o_prazo_e_so_a_porta_que_nao_devolve_recebe_o_off_do_fim(
         devolve: bool) -> None:
-    """D-2111-A-PORTA-QUE-DEVOLVE-SE-RECONHECE-PELA-RESPOSTA-AO-PEDIDO-COM-PRAZO: o impacto leva o
-    prazo, e o ``Off`` do fim só sai quando a porta não respondeu ``devolve``."""
     motor, saida, escritas = _motor(_DANO, QUATRO_CONTROLES, devolve=devolve)
     _correr(motor, saida, escritas, 1000, [(0, _cruz())])
     for uniq in UNIQS:
@@ -367,9 +360,6 @@ def test_o_impacto_leva_o_prazo_e_so_a_porta_que_nao_devolve_recebe_o_off_do_fim
 
 
 def _a_mesa_com_o_cabo(devolve: bool, cabo: str, ordem: int, sai: bool) -> EscritasDeMentira:
-    """Quatro controles no rádio (UM e DOIS no mesmo adaptador), dois danos com 5 s entre eles, e o
-    ``cabo`` ligado no cabo aos 100 ms e de volta ao rádio aos 200 ms: na troca vista como saída e
-    volta, ele some da lista nesse intervalo."""
     motor, saida, escritas = _motor(_DANO, QUATRO_CONTROLES, devolve=devolve)
     mesa = list(QUATRO_CONTROLES)
     random.Random(ordem).shuffle(mesa)
@@ -423,18 +413,12 @@ _TRANCO = {"tranco": {"canal": "motor", "forca": 1.0, "dura_ms": 200, "lado": "e
 
 
 def _fortes(escritas: EscritasDeMentira) -> list[str]:
-    """Os controles que receberam uma escrita acima de zero, na ordem."""
     return [p["uniq"] for _, p in escritas.de("vibracao.set") if p["forte"] > 0]
 
 
 def test_o_nivel_de_um_controle_nao_apaga_o_do_outro_e_a_regra_sobe_uma_vez() -> None:
-    """Medido em 19/11/2026: um controle segurando o R2 e o outro só mexendo o analógico (r2 = 0)
-    faziam a regra «r2 > 0.5» subir 150 vezes em 5 s, porque a leitura era uma só por sentido e o
-    último evento de qualquer controle a sobrescrevia. Agora a regra vale pelo maior nível: sobe
-    uma vez, e o efeito vai uma vez a cada controle da mesa
-    (D-2511-A-REGRA-DE-NIVEL-VALE-PELO-MAIOR-ENTRE-OS-CONTROLES)."""
     motor, saida, escritas = _motor({
-        "permissoes": ["ler:entradas"],  # (noqa-acento)
+        "permissoes": ["ler:entradas"],
         "sentidos": {"r2": {"de": "entradas", "especie": "nivel", "campo": "r2",
                             "escala": [0, 255]}},
         "efeitos": _TRANCO,
@@ -450,7 +434,7 @@ def test_o_nivel_de_um_controle_nao_apaga_o_do_outro_e_a_regra_sobe_uma_vez() ->
 
 def test_o_controle_que_sai_da_mesa_leva_o_nivel_dele() -> None:
     motor, saida, escritas = _motor({
-        "permissoes": ["ler:entradas"],  # (noqa-acento)
+        "permissoes": ["ler:entradas"],
         "sentidos": {"r2": {"de": "entradas", "especie": "nivel", "campo": "r2",
                             "escala": [0, 255]}},
         "estados": {"apertado": {"quando": "r2 > 0.5"}},
@@ -466,10 +450,8 @@ def test_o_controle_que_sai_da_mesa_leva_o_nivel_dele() -> None:
 
 
 def test_o_limiar_dispara_uma_borda_so_de_quem_cruzou_mesmo_com_o_outro_controle_baixo() -> None:
-    """O ``anterior`` do limiar era único: o segundo controle com valor baixo rearmava a borda, e
-    o evento disparava de novo a cada alternância."""
     motor, saida, escritas = _motor({
-        "permissoes": ["ler:jogo.vibracao"],  # (noqa-acento)
+        "permissoes": ["ler:jogo.vibracao"],
         "sentidos": {"golpe": {"de": "jogo.vibracao", "especie": "evento", "campo": "pedido.1",
                                "escala": [0, 255], "limiar": 0.5}},
         "efeitos": _TRANCO,
@@ -486,10 +468,8 @@ def test_o_limiar_dispara_uma_borda_so_de_quem_cruzou_mesmo_com_o_outro_controle
 
 
 def test_dois_golpes_no_mesmo_tique_um_de_cada_controle_chegam_aos_dois() -> None:
-    """O ``uniq`` da leitura era único: de dois controles que disparavam o mesmo evento no mesmo
-    tique, só o último ficava em ``quem_levou``."""
     motor, saida, escritas = _motor({
-        "permissoes": ["ler:jogo.vibracao"],  # (noqa-acento)
+        "permissoes": ["ler:jogo.vibracao"],
         "sentidos": {"golpe": {"de": "jogo.vibracao", "especie": "evento", "campo": "pedido.1",
                                "escala": [0, 255], "limiar": 0.5}},
         "efeitos": _TRANCO,
@@ -502,7 +482,7 @@ def test_dois_golpes_no_mesmo_tique_um_de_cada_controle_chegam_aos_dois() -> Non
 
 
 _R2_QUEM_LEVOU = {
-    "permissoes": ["ler:entradas"],  # (noqa-acento)
+    "permissoes": ["ler:entradas"],
     "sentidos": {"r2": {"de": "entradas", "especie": "nivel", "campo": "r2", "escala": [0, 255]}},
     "efeitos": _TRANCO,
     "regras": [{"quando": "r2 > 0.5", "entao": "tranco", "para": "quem_levou"}],
@@ -514,9 +494,6 @@ def _r2(uniq: str, valor: int) -> Evento:
 
 
 def test_a_regra_de_nivel_com_quem_levou_vai_so_a_quem_cumpre_a_condicao() -> None:
-    """Dois controles: um segura o R2 e o outro manda r2 = 0. A regra «r2 > 0.5» com ``para:
-    quem_levou`` leva o efeito só ao primeiro, uma vez; o segundo, apertando depois, recebe o dele
-    (D-2811-QUEM-LEVOU-VALE-SOBRE-O-NIVEL-POR-CONTROLE)."""
     motor, saida, escritas = _motor(_R2_QUEM_LEVOU, _DOIS)
     eventos: list[tuple[float, Evento]] = [
         (k * TIQUE, _r2(DOIS, 0)) for k in range(120)]
@@ -530,7 +507,6 @@ def test_a_regra_de_nivel_com_quem_levou_vai_so_a_quem_cumpre_a_condicao() -> No
 
 
 def test_a_regra_de_nivel_com_quem_levou_solta_so_de_quem_deixou_de_cumprir() -> None:
-    """O efeito que vale enquanto a regra vale sai de quem soltou o R2, e o outro segue com o dele."""
     motor, saida, escritas = _motor({
         **_R2_QUEM_LEVOU,
         "efeitos": {"tranco": {"canal": "motor", "forca": 1.0, "lado": "esquerdo"}},
@@ -547,12 +523,9 @@ def test_a_regra_de_nivel_com_quem_levou_solta_so_de_quem_deixou_de_cumprir() ->
 
 
 def test_o_formato_aceita_quem_levou_sobre_o_nivel_por_controle_e_recusa_o_da_cena() -> None:
-    """O ``quem_levou`` vale sobre sentido de tópico por controle, evento ou nível; sobre o nível da
-    cena (sem controle) segue recusado com a frase
-    (D-2811-QUEM-LEVOU-VALE-SOBRE-O-NIVEL-POR-CONTROLE)."""
     ler_receita(json.dumps({"formato": 1, "motor": ">=1,<2", **_R2_QUEM_LEVOU}))
     da_cena = {
-        "permissoes": ["ler:jogo.som"],  # (noqa-acento)
+        "permissoes": ["ler:jogo.som"],
         "sentidos": {"som": {"de": "jogo.som", "especie": "nivel", "campo": "nivel"}},
         "efeitos": _TRANCO,
         "regras": [{"quando": "som > 0.5", "entao": "tranco", "para": "quem_levou"}],
@@ -564,10 +537,6 @@ def test_o_formato_aceita_quem_levou_sobre_o_nivel_por_controle_e_recusa_o_da_ce
 @pytest.mark.parametrize("ordem", [0, 1, 2])
 def test_a_regra_de_nivel_com_quem_levou_vale_de_p1_a_p4_com_o_controle_que_sai_e_volta(
         ordem: int) -> None:
-    """Quatro controles em qualquer ordem na lista: P1 e P3 seguram o R2, P2 e P4 mandam r2 = 0. O
-    efeito que vale enquanto a regra vale fica só em P1 e P3; P3 sai segurando e o dele acaba, P1
-    segue; P3 volta segurando e recebe o dele de novo
-    (D-2811-QUEM-LEVOU-VALE-SOBRE-O-NIVEL-POR-CONTROLE)."""
     motor, saida, escritas = _motor({
         **_R2_QUEM_LEVOU,
         "efeitos": {"tranco": {"canal": "motor", "forca": 1.0, "lado": "esquerdo"}},

@@ -1,15 +1,3 @@
-"""O rumble do jogo no tempo: pulso curto, rajada e batimento, sem estudo do jogo.
-
-Cada controle tem a vibração que o jogo pede pelos dois caminhos: o motor (``jogo.vibracao``, o par
-``jogo`` em ``[esq, dir]``) e a háptica por áudio (``jogo.haptica``, a ``intensidade`` em
-``[esq, dir]``, de 0 a 1). O jogo que vibra pelos dois vale pelo mais forte. Uma subida acima de
-:data:`LIMIAR` abre uma batida e a queda a fecha: a batida de até :data:`PULSO_MS` é um ``pulso``;
-a que passa disso com força de :data:`FORCA_DA_RAJADA` é uma ``rajada``, e cada rajada sobe o
-``dano_recente``. Três subidas seguidas com intervalo de batimento cardíaco (:data:`BATIMENTO_MS`)
-são um ``batimento``, que sobe a ``tensao``. A porta repete o evento a cada 250 ms enquanto vibra;
-sem a repetição por :data:`SEM_REPETICAO_MS`, a batida acabou, e o caminho que não repete sai da
-conta do mais forte.
-"""
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -30,7 +18,6 @@ PASSO_DO_DANO = 0.5
 
 
 def nivel_do_jogo(dados: dict[str, Any]) -> tuple[float, float] | None:
-    """O par ``(esquerdo, direito)`` de 0 a 1 que o jogo pede; ``None`` sem o par."""
     par = dados.get("jogo")
     if isinstance(par, list) and len(par) == 2:
         esq, dir_ = numero(par[0]), numero(par[1])
@@ -45,7 +32,6 @@ def nivel_do_jogo(dados: dict[str, Any]) -> tuple[float, float] | None:
 
 
 def nivel_da_haptica(dados: dict[str, Any]) -> tuple[float, float] | None:
-    """O par ``(esquerdo, direito)`` de 0 a 1 da háptica por áudio do jogo; ``None`` sem o par."""
     par = dados.get("intensidade")
     if not isinstance(par, list) or len(par) != 2:
         return None
@@ -59,17 +45,11 @@ ORIGENS_DO_JOGO = ("jogo.vibracao", "jogo.haptica")
 
 
 class VibracaoDoJogo:
-    """A força que o jogo pede a cada controle, pelo motor e pela háptica: vale a mais forte.
-
-    O caminho sem evento por :data:`SEM_REPETICAO_MS` sai da conta; o ``jogo.fechou`` zera os dois.
-    """
-
     def __init__(self) -> None:
         self.vistas: dict[tuple[str, str], tuple[float, float]] = {}
 
     def ler(self, topico: str, nome: str, uniq: str, dados: dict[str, Any],
             t_ms: float) -> float | None:
-        """A força de agora depois do evento; ``None`` quando o evento não diz o nível."""
         if nome == "jogo.fechou":
             for origem in ORIGENS_DO_JOGO:
                 self.vistas.pop((uniq, origem), None)

@@ -1,7 +1,3 @@
-"""Os ajustes que são da extensão, não da receita: o Ajuste, a Intensidade, os sentidos e os
-canais, e os controles que sentem. A tela não tem chave: ela só se lê depois do clique «Ver a
-tela», e o estado do clique entra nas opções por :func:`com_a_tela`. Valem para toda receita (a sua, a estudada, a da comunidade e o universal), no tique
-seguinte, lidos do mesmo ``opcoes.json`` que a janela grava."""
 from __future__ import annotations
 
 import contextlib
@@ -88,14 +84,10 @@ TOPICOS_DA_PORTA_COM_CHAVE: dict[str, tuple[str, bool]] = {
 
 
 def com_a_tela(opcoes: dict[str, Any], vendo: bool) -> dict[str, Any]:
-    """As opções com o sentido da tela no estado do clique «Ver a tela»: o arquivo nunca o liga."""
     return {**{k: v for k, v in opcoes.items() if k != SENTIDO_DA_TELA}, SENTIDO_DA_TELA: vendo}
 
 
 def migrar(dados: Path) -> bool:
-    """O ``opcoes.json`` de antes: a chave da tela (até a 0.5.0) sai, e a tela fica desligada até
-    o clique; o «O golpe vai para» (até a 0.5.5) sai, e o golpe vai a quem levou; a escolha da
-    «Receita» vira a do «Ajuste» de mesmo sentido. ``True`` quando o arquivo mudou."""
     arquivo = dados / ARQUIVO_DAS_OPCOES
     valores = _ler(arquivo)
     novos = {k: v for k, v in valores.items() if k not in (SENTIDO_DA_TELA, PARA_QUEM)}
@@ -108,7 +100,6 @@ def migrar(dados: Path) -> bool:
 
 
 def sempre_o_universal(opcoes: dict[str, Any]) -> bool:
-    """O «Ajuste» em «Sempre o universal» (ou o «Universal» de antes da migração)."""
     valor = opcoes.get(AJUSTE)
     return isinstance(valor, str) and AJUSTES_DE_ANTES.get(valor, valor) == SEMPRE_O_UNIVERSAL
 
@@ -119,7 +110,6 @@ def ligado(opcoes: dict[str, Any], ident: str, padrao: bool = True) -> bool:
 
 
 def forca(opcoes: dict[str, Any]) -> float:
-    """A Força, de 0 a 1: multiplica tudo o que a extensão escreve; em 0, nada sai."""
     valor = opcoes.get(FORCA, FORCA_PADRAO)
     if isinstance(valor, bool) or not isinstance(valor, (int, float)):
         valor = FORCA_PADRAO
@@ -135,9 +125,6 @@ def _porcento(opcoes: dict[str, Any], ident: str, padrao: int) -> float:
 
 def pedido_do_corpo(opcoes: dict[str, Any], forca_do_controle: float = 1.0,
                     sem: frozenset[str] = frozenset()) -> dict[str, Any]:
-    """O ``corpo.ligar`` de um controle, sem o ``uniq`` e o prazo: o Som no corpo e os Gatilhos
-    que vibram, cada um na força dele vezes a Força geral e a do controle. O efeito em ``sem``
-    (o preset do estilo que o cala), em zero ou com o canal dele desligado não vai; vazio, nada."""
     escala = forca(opcoes) * min(1.0, max(0.0, forca_do_controle))
     calados = canais_calados(opcoes)
     pedido: dict[str, Any] = {}
@@ -155,9 +142,6 @@ def pedido_do_corpo(opcoes: dict[str, Any], forca_do_controle: float = 1.0,
 
 
 def pedido_do_alto_falante(opcoes: dict[str, Any], volume_do_controle: float = 1.0) -> dict[str, Any]:
-    """O ``alto_falante.ligar`` de um controle, sem o ``uniq`` e o prazo: o Som baixinho, a fonte
-    «só o jogo» no menor entre o nível próprio (:data:`NIVEL_DO_SOM_BAIXINHO`) e o Volume do cartão.
-    Com o Volume em zero, ou com o canal do alto-falante desligado, nada."""
     volume = round(min(NIVEL_DO_SOM_BAIXINHO / 100, max(0.0, volume_do_controle)), 3)
     if volume <= 0 or CANAIS["canal_som"] in canais_calados(opcoes):
         return {}
@@ -165,7 +149,6 @@ def pedido_do_alto_falante(opcoes: dict[str, Any], volume_do_controle: float = 1
 
 
 def topicos_calados(opcoes: dict[str, Any]) -> frozenset[str]:
-    """Os tópicos dos sentidos que a janela desligou: o que vem deles não chega à receita."""
     return frozenset(t for ident, (topicos, padrao) in SENTIDOS.items()
                      if not ligado(opcoes, ident, padrao) for t in topicos)
 
@@ -175,21 +158,17 @@ def canais_calados(opcoes: dict[str, Any]) -> frozenset[str]:
 
 
 def topico_ligado(topico: str, opcoes: dict[str, Any] | None = None) -> bool:
-    """O tópico da porta que só se assina com o sentido dele ligado."""
     ident, padrao = TOPICOS_DA_PORTA_COM_CHAVE.get(topico, ("", True))
     return ligado(opcoes or {}, ident, padrao) if ident else True
 
 
 def id_do_controle(jogador: Any, posicao: int) -> str:
-    """O ``id`` do controle na janela: o número do jogador, ou a posição na lista sem ele. Nunca
-    o ``uniq``, que diria qual controle é."""
     if isinstance(jogador, int) and not isinstance(jogador, bool) and jogador >= 1:
         return f"jogador-{jogador}"
     return f"controle-{posicao}"
 
 
 def nome_do_controle(controle: dict[str, Any], posicao: int) -> str:
-    """A cor do plástico quando a porta a diz; sem ela, o jogador."""
     cor = controle.get("cor")
     if isinstance(cor, str) and cor.strip():
         return cor.strip()[:60]
@@ -203,8 +182,6 @@ TETO_DO_NOME_NA_JANELA = 60
 
 
 def nome_na_janela(controle: dict[str, Any], posicao: int) -> str:
-    """O nome do cartão do controle: o de sempre, mais «· USB» ou «· BT» quando a porta diz o
-    transporte dele; sem ele, só o nome."""
     nome = nome_do_controle(controle, posicao)
     via = TRANSPORTES.get(str(controle.get("transporte")))
     if via is None:
@@ -214,7 +191,6 @@ def nome_na_janela(controle: dict[str, Any], posicao: int) -> str:
 
 
 def controles_calados(dados: Path | None) -> frozenset[str]:
-    """Os controles que a janela desmarcou, pelo ``id``; um controle nasce sentindo."""
     if dados is None:
         return frozenset()
     calados = _ler(dados / ARQUIVO_DOS_CONTROLES).get("calados")
@@ -223,8 +199,6 @@ def controles_calados(dados: Path | None) -> frozenset[str]:
 
 
 def niveis_dos_controles(dados: Path | None) -> dict[str, dict[str, int]]:
-    """A Força e o volume de cada controle, ``{controle: {id: nível}}``, pelo ``id`` do cartão;
-    o que falta ou está fora dos níveis vale 100."""
     if dados is None:
         return {}
     lidos = _ler(dados / ARQUIVO_DOS_CONTROLES)
@@ -244,8 +218,6 @@ def nivel(niveis: dict[str, dict[str, int]], controle: str, ident: str) -> int:
 
 def ajustar_o_nivel(niveis: dict[str, dict[str, int]], controle: str, ident: str,
                     valor: Any) -> dict[str, dict[str, int]]:
-    """O clique num nível do cartão: ``valor`` é o ``id`` do botão (``"0"`` a ``"100"``); fora
-    dos níveis ou de um controle conhecido, nada muda."""
     if (controle not in dict.fromkeys(c for c, _, _ in CONTROLES_DO_CARTAO)
             or not ID_DO_CONTROLE.fullmatch(ident) or not isinstance(valor, str)
             or not valor.isdigit() or int(valor) not in NIVEIS_DO_CONTROLE):
@@ -256,7 +228,6 @@ def ajustar_o_nivel(niveis: dict[str, dict[str, int]], controle: str, ident: str
 
 
 def controles_do_cartao(niveis: dict[str, dict[str, int]], ident: str) -> list[dict[str, Any]]:
-    """Os dois controles do cartão, lado a lado: a Força e o volume, em níveis de 25 %."""
     return [{"id": controle, "tipo": "escolha", "rotulo": rotulo, "dica": dica,
              "valor": str(nivel(niveis, controle, ident)),
              "opcoes": [{"id": str(n), "rotulo": f"{n}%"} for n in NIVEIS_DO_CONTROLE]}
@@ -264,7 +235,6 @@ def controles_do_cartao(niveis: dict[str, dict[str, int]], ident: str) -> list[d
 
 
 def sentir(calados: frozenset[str], ident: str, sente: bool) -> frozenset[str]:
-    """A chave do controle na janela: ``sente`` falso o cala, verdadeiro o devolve."""
     if not ID_DO_CONTROLE.fullmatch(ident):
         return calados
     return calados - {ident} if sente else calados | {ident}
@@ -272,8 +242,6 @@ def sentir(calados: frozenset[str], ident: str, sente: bool) -> frozenset[str]:
 
 def guardar_os_controles(dados: Path, calados: frozenset[str],
                          niveis: dict[str, dict[str, int]] | None = None) -> None:
-    """No ``controles.json``, à parte do ``opcoes.json``, que o Hefesto reescreve só com as
-    opções declaradas: os calados e, por controle, a Força e o volume."""
     valores: dict[str, Any] = {"calados": sorted(calados)}
     for controle, por_controle in sorted((niveis or {}).items()):
         if por_controle:
@@ -290,7 +258,6 @@ def _ler(arquivo: Path) -> dict[str, Any]:
 
 
 def _gravar(dados: Path, nome_do_arquivo: str, valores: dict[str, Any]) -> None:
-    """Arquivo novo e ``rename``, em ``0600``."""
     arquivo = dados / nome_do_arquivo
     dados.mkdir(parents=True, exist_ok=True)
     fd, nome = tempfile.mkstemp(prefix=f".{arquivo.stem}-", suffix=".json", dir=dados)

@@ -1,5 +1,3 @@
-"""O peso da mira pela receita: o perigo pede ``mira.peso`` ao Hefesto pelo caminho dos outros
-pedidos, e o controle calado, a opção desligada, a Força em zero e a recusa do jogo o calam."""
 from __future__ import annotations
 
 import asyncio
@@ -25,8 +23,6 @@ DOIS_CONTROLES = [{"uniq": UM, "jogador": 1}, {"uniq": DOIS, "jogador": 2}]
 
 
 class PortaDaMira(EscritasDeMentira):
-    """A porta que recusa o ``mira.peso`` com o código de erro dado antes de ``recusa_ate``."""
-
     def __init__(self, codigo: int | None = None) -> None:
         super().__init__(com_haptica=True, com_som=True)
         self.codigo = codigo
@@ -134,10 +130,10 @@ def test_a_opcao_desligada_e_a_forca_em_zero_nao_pedem_nada_e_a_metade_pesa_a_me
 
 def test_a_opcao_peso_da_mira_nasce_ligada_e_o_manifesto_pede_escrever_mira() -> None:
     manifesto = json.loads((RAIZ / "hefesto-mod.json").read_text(encoding="utf-8"))
-    opcao = next(o for o in manifesto["opcoes"] if o["id"] == peso_da_mira.OPCAO)  # (noqa-acento)
-    assert (opcao["grupo"], opcao["tipo"], opcao["padrao"]) == ("Efeitos", "ligado", True)  # (noqa-acento)
+    opcao = next(o for o in manifesto["opcoes"] if o["id"] == peso_da_mira.OPCAO)
+    assert (opcao["grupo"], opcao["tipo"], opcao["padrao"]) == ("Efeitos", "ligado", True)
     assert peso_da_mira.PADRAO is True
-    assert "escrever:mira" in manifesto["permissoes"]  # (noqa-acento)
+    assert "escrever:mira" in manifesto["permissoes"]
 
 
 @pytest.mark.parametrize("arquivo", ["universal.json", "estudadas/minecraft-dungeons-ii.json"])
@@ -148,7 +144,7 @@ def test_as_receitas_de_fabrica_pesam_a_mira_de_1_a_0_6(arquivo: str) -> None:
     motor = Motor(receita, {})
     caminho = next(c for c in receita.expressoes if c[-1] == "ganho")
     for perigo, esperado in ((0.0, 1.0), (1.0, 0.6)):
-        motor.valores["tensao"] = perigo  # (noqa-acento)
+        motor.valores["tensao"] = perigo
         assert motor._avaliar(caminho) == pytest.approx(esperado)
 
 
@@ -175,7 +171,7 @@ def test_a_porta_sem_o_mira_peso_cala_o_canal_uma_vez_so() -> None:
 @pytest.mark.parametrize("ganho", [0.29, 1.01])
 def test_a_receita_recusa_o_ganho_fora_de_0_3_a_1(ganho: float) -> None:
     efeito: dict[str, Any] = {"canal": "mira", "ganho": ganho}
-    dados = {"formato": 1, "motor": ">=1,<2", "permissoes": ["ler:jogo.som"],  # (noqa-acento)
+    dados = {"formato": 1, "motor": ">=1,<2", "permissoes": ["ler:jogo.som"],
              "sentidos": {"estalo": {"de": "jogo.som", "especie": "evento", "nome": "jogo.som"}},
              "efeitos": {"pesa": efeito},
              "regras": [{"quando": "estalo", "entao": "pesa", "para": "todos"}]}

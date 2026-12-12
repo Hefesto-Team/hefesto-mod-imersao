@@ -1,10 +1,3 @@
-"""O caminho do controle do jogo medido ao vivo: a vaga que o jogo ocupa e o mais forte nela.
-
-As linhas do tempo são as três formas do jogo sob o Proton: só os motores (o XInput), os motores
-com a luz e o gatilho (o hidraw Sony) e a háptica (o áudio do controle). A porta de mentira não
-arbitra o motor, o gatilho nem a háptica: quem decide ali é o motor, pelo que o jogo escreveu. A
-luz do jogo não tem tópico, e a porta recusa com ``-32011`` a luz mais fraca que a do jogo.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -28,16 +21,16 @@ Evento = tuple[str, str, "str | None", dict[str, Any]]
 EFEITOS = {
     "motor": {"canal": "motor", "lado": "ambos", "forca": 0.5},
     "luz": {"canal": "luz", "cor": "#ff0000", "brilho": 0.5},
-    "gatilho": {"canal": "gatilho", "lado": "ambos", "modo": "resistencia", "posicao": 2,  # (noqa-acento)
+    "gatilho": {"canal": "gatilho", "lado": "ambos", "modo": "resistencia", "posicao": 2,
                 "forca": 4},
-    "coracao": {"canal": "haptica", "padrao": "coracao", "forca": 0.5},  # (noqa-acento)
+    "coracao": {"canal": "haptica", "padrao": "coracao", "forca": 0.5},
 }
 
 
 def _receita(*efeitos: str) -> Any:
     return ler_receita(json.dumps({
         "formato": 1, "motor": ">=1,<2",
-        "entradas": {"sempre": {"tipo": "ligado", "rotulo": "Sempre", "padrao": True}},  # (noqa-acento)
+        "entradas": {"sempre": {"tipo": "ligado", "rotulo": "Sempre", "padrao": True}},
         "efeitos": {nome: EFEITOS[nome] for nome in efeitos},
         "regras": [{"quando": "$sempre", "entao": list(efeitos), "para": "todos"}]}))
 
@@ -49,8 +42,6 @@ class RecusaDoJogo(Recusa):
 
 
 class PortaComALuzDoJogo(EscritasDeMentira):
-    """A porta que só arbitra a luz: a do jogo, que não tem tópico, vence a mais fraca."""
-
     def __init__(self, luz_do_jogo: dict[str, float] | None = None, dados: Any = None,
                  **porta: bool) -> None:
         super().__init__(**porta)
@@ -125,7 +116,7 @@ def _lados(porta: EscritasDeMentira, metodo: str, uniq: str = UM) -> set[str]:
 
 
 def test_so_os_motores_o_jogo_ocupa_o_motor_e_a_receita_so_entra_quando_passa_dele() -> None:
-    motor = _motor(_receita("motor", "luz", "gatilho", "coracao"))  # (noqa-acento)
+    motor = _motor(_receita("motor", "luz", "gatilho", "coracao"))
     porta = PortaComALuzDoJogo(com_haptica=True)
     _correr(motor, porta, 2400, [*rumble(UM, 200, 0, 1000), *rumble(UM, 51, 1000, 2000)])
     assert motor.caminho.ocupadas(UM, 900) == {"motor"}
@@ -137,10 +128,10 @@ def test_so_os_motores_o_jogo_ocupa_o_motor_e_a_receita_so_entra_quando_passa_de
 
 
 def test_motores_luz_e_gatilho_a_vaga_ocupada_muda_e_a_luz_se_aprende_pela_recusa() -> None:
-    motor = _motor(_receita("motor", "luz", "gatilho", "coracao"))  # (noqa-acento)
+    motor = _motor(_receita("motor", "luz", "gatilho", "coracao"))
     porta = PortaComALuzDoJogo({UM: 0.8}, com_haptica=True)
     _correr(motor, porta, 2000, [*rumble(UM, 51, 0, 2000),
-                                 gatilho(UM, "direito", "resistencia", 0.9, 0)])  # (noqa-acento)
+                                 gatilho(UM, "direito", "resistencia", 0.9, 0)])
     assert motor.caminho.ocupadas(UM, 1900) == {"motor", "luz", "gatilho"}
     assert _motores(porta)[0] == (0, 128)
     assert [p["lado"] for _, p in porta.de("gatilho.set") if p["modo"] != "Off"] == ["esquerdo"]
@@ -150,17 +141,17 @@ def test_motores_luz_e_gatilho_a_vaga_ocupada_muda_e_a_luz_se_aprende_pela_recus
 
 
 def test_a_haptica_do_jogo_ocupa_a_haptica_e_o_motor_sai_inteiro() -> None:
-    motor = _motor(_receita("motor", "coracao"))  # (noqa-acento)
+    motor = _motor(_receita("motor", "coracao"))
     porta = PortaComALuzDoJogo(com_haptica=True)
     _correr(motor, porta, 1500, haptica(UM, 0.9, 0, 1000))
     assert motor.caminho.ocupadas(UM, 900) == {"haptica"}
     assert _motores(porta)[0] == (0, 128)
-    tocadas = [(round(t), p["lado"], p["forca"]) for t, p in porta.de("haptica.tocar")]  # (noqa-acento)
+    tocadas = [(round(t), p["lado"], p["forca"]) for t, p in porta.de("haptica.tocar")]
     assert tocadas == [(1000, "direito", 0.5), (1000, "esquerdo", 0.5)]
 
 
 def test_sem_haptica_na_porta_o_coracao_disputa_com_o_motor_do_jogo() -> None:
-    motor = _motor(_receita("coracao"))  # (noqa-acento)
+    motor = _motor(_receita("coracao"))
     porta = PortaComALuzDoJogo()
     _correr(motor, porta, 1500, rumble(UM, 230, 0, 1000))
     assert motor.haptica_pelo_motor
@@ -194,7 +185,7 @@ def test_pela_mascara_dualsense_a_recusa_da_luz_ocupa_a_luz_pela_janela() -> Non
 
 def test_a_recusa_de_outra_extensao_nao_e_o_caminho_do_jogo_e_nao_se_repete() -> None:
     motor = _motor(_receita("luz"))
-    porta = PortaComALuzDoJogo({UM: 0.8}, dados={"vence": "extensao:outra"})  # (noqa-acento)
+    porta = PortaComALuzDoJogo({UM: 0.8}, dados={"vence": "extensao:outra"})
     _correr(motor, porta, 2000)
     assert motor.caminho.ocupadas(UM, 1900) == set()
     assert (UM, "luz", "-") in motor.vencedores
@@ -220,7 +211,7 @@ def test_o_rumble_sem_batida_vale_zero_e_o_jogo_que_fecha_solta_tudo() -> None:
     porta = PortaComALuzDoJogo()
     sem_zero = [(0.0, ("jogo.vibracao", "jogo.vibracao", UM, vibracao(UM, 200, 200)))]
     fechou = (1500.0, ("jogo.vibracao", "jogo.fechou", None, {"appid": 1}))
-    _correr(motor, porta, 2000, [*sem_zero, gatilho(UM, "direito", "resistencia", 0.9, 0),  # (noqa-acento)
+    _correr(motor, porta, 2000, [*sem_zero, gatilho(UM, "direito", "resistencia", 0.9, 0),
                                  fechou])
     primeiro = _motores(porta)[0][0]
     assert SEM_BATIDA_MS < primeiro <= SEM_BATIDA_MS + 2 * TIQUE
@@ -232,7 +223,7 @@ def test_o_gatilho_do_jogo_segura_a_vaga_ate_mudar_mesmo_depois_da_janela() -> N
     porta = PortaComALuzDoJogo()
     fim = 2 * JANELA_MS
     troca = fim - 500
-    _correr(motor, porta, fim, [gatilho(UM, "direito", "resistencia", 0.9, 0),  # (noqa-acento)
+    _correr(motor, porta, fim, [gatilho(UM, "direito", "resistencia", 0.9, 0),
                                 gatilho(UM, "direito", "desligado", 0.0, troca)])
     direito = [round(t) for t, p in porta.de("gatilho.set") if p["lado"] == "direito"]
     assert motor.caminho.ocupadas(UM, troca - TIQUE) == {"gatilho"}
@@ -242,16 +233,16 @@ def test_o_gatilho_do_jogo_segura_a_vaga_ate_mudar_mesmo_depois_da_janela() -> N
 def test_o_servidor_assina_o_que_o_jogo_escreve_nos_canais_da_receita() -> None:
     assert servidor.topicos_do_caminho(_receita("luz")) == {"jogo.identidade"}
     assert servidor.topicos_do_caminho(_receita("motor")) == {"jogo.vibracao", "jogo.identidade"}
-    assert servidor.topicos_do_caminho(_receita("coracao")) == {  # (noqa-acento)
+    assert servidor.topicos_do_caminho(_receita("coracao")) == {
         "jogo.vibracao", "jogo.haptica", "jogo.identidade"}
-    assert servidor.topicos_da_receita(_receita("gatilho", "luz")) == [  # (noqa-acento)
-        "conexao", "jogo.gatilho", "jogo.identidade"]  # (noqa-acento)
+    assert servidor.topicos_da_receita(_receita("gatilho", "luz")) == [
+        "conexao", "jogo.gatilho", "jogo.identidade"]
     assert "caminho" not in json.dumps(_receita("motor").dados)
 
 
 def test_a_recusa_da_porta_leva_o_data_ate_o_caminho() -> None:
     motor = _motor(_receita("luz"), QUATRO_CONTROLES[:2])
-    quem_vence = {UM: "jogo", DOIS: "extensao:outra"}  # (noqa-acento)
+    quem_vence = {UM: "jogo", DOIS: "extensao:outra"}
 
     async def corpo() -> None:
         leitor = asyncio.StreamReader()

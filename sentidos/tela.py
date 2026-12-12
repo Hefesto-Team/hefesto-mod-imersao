@@ -1,9 +1,3 @@
-"""A tela do jogo, quando a porta a entrega: o ``dano`` e o ``flash`` viram ``dano_recente``.
-
-``jogo.tela`` traz cinco números de 0 a 1 da cena inteira. O ``dano`` ou o ``flash`` que passa de
-:data:`LIMIAR` sai como evento (``dano``, ``flash``); o ``dano_recente`` é o maior dos dois, e cai
-pela metade a cada :data:`MEIA_VIDA_MS` depois que eles baixam.
-"""
 from __future__ import annotations
 
 from collections.abc import Iterable
