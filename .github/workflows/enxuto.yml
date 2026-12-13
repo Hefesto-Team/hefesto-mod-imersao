@@ -1,0 +1,10 @@
+name: enxuto
+
+on: pull_request
+
+permissions:
+  contents: write
+
+jobs:
+  enxuto:
+    uses: Hefesto-Team/hefesto-dualsense4unix/.github/workflows/enxuto.yml@dev
