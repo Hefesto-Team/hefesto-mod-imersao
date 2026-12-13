@@ -19,7 +19,8 @@ ROTULOS = {
 }
 PELO_JOGO = "Pelo jogo"
 UNIVERSAL_SEMPRE = "Universal"
-ESCOLHAS_DA_RECEITA = (PELO_JOGO, UNIVERSAL_SEMPRE)
+SUA_SEMPRE = "Sua"
+ESCOLHAS_DA_RECEITA = (PELO_JOGO, UNIVERSAL_SEMPRE, SUA_SEMPRE)
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,7 @@ class Escolhida:
     receita: Receita
     origem: str
     arquivo: Path | None = None
+    nome_dado: str = ""
 
     @property
     def rotulo(self) -> str:
@@ -34,6 +36,8 @@ class Escolhida:
 
     @property
     def nome(self) -> str:
+        if self.nome_dado:
+            return self.nome_dado
         if (self.origem != "sua" or self.arquivo is None
                 or CHAVE_DE_JOGO.fullmatch(self.arquivo.stem)):
             return self.rotulo
@@ -46,19 +50,22 @@ class Escolhida:
 
 class Biblioteca:
     def __init__(self, estudadas: Path, dados: Path | None, universal: Callable[[], Receita],
-                 diario: Callable[[str], None] | None = None) -> None:
+                 diario: Callable[[str], None] | None = None,
+                 importada: Path | None = None) -> None:
         self.estudadas = estudadas
         self.dados = dados
+        self.importada = importada
+        self.nome_da_importada = ""
         self._universal = universal
         self._diario = diario or (lambda _frase: None)
         self._guardadas: dict[Path, tuple[tuple[int, int], Receita | None]] = {}
 
     def pastas(self) -> dict[str, list[Path]]:
-        sua: list[Path] = []
+        sua: list[Path] = [self.importada] if self.importada and self.importada.is_file() else []
         comunidade: list[Path] = []
         if self.dados is not None:
             antes = self.dados / ARQUIVO_DE_ANTES
-            sua = _jsons(self.dados / PASTA_DE_QUEM_JOGA) + ([antes] if antes.is_file() else [])
+            sua += _jsons(self.dados / PASTA_DE_QUEM_JOGA) + ([antes] if antes.is_file() else [])
             comunidade = _jsons(self.dados / PASTA_DA_COMUNIDADE)
         return {"sua": sua, "estudada": _jsons(self.estudadas), "comunidade": comunidade}
 
@@ -75,12 +82,38 @@ class Biblioteca:
                     try:
                         receita = ler_receita(arquivo.read_bytes())
                     except ReceitaRecusada as exc:
-                        self._diario(f"a receita {arquivo} foi recusada e não vale:\n{exc}")
+                        self._diario(
+                            f"a receita {self._de_onde(arquivo)} foi recusada e não vale:\n{exc}")
                     self._guardadas[arquivo] = (marca, receita)
             except OSError:
                 continue
             if receita is not None:
                 yield arquivo, receita
+
+    def _de_onde(self, arquivo: Path) -> str:
+        if arquivo != self.importada:
+            return str(arquivo)
+        return f"importada de {self.nome_da_importada or 'um arquivo'} ({arquivo})"
+
+    def _escolhida(self, receita: Receita, origem: str, arquivo: Path) -> Escolhida:
+        nome = self.nome_da_importada if arquivo == self.importada else ""
+        return Escolhida(receita, origem, arquivo, nome)
+
+    def marca_da_importada(self) -> tuple[int, int, int] | None:
+        if self.importada is None:
+            return None
+        try:
+            estado = self.importada.stat()
+        except OSError:
+            return None
+        return (estado.st_mtime_ns, estado.st_size, estado.st_ino)
+
+    def da_importada(self) -> Escolhida | None:
+        if self.importada is None:
+            return None
+        for arquivo, receita in self._lidas("sua", [self.importada]):
+            return self._escolhida(receita, "sua", arquivo)
+        return None
 
     def _achar(self, chave: str | None) -> tuple[Escolhida | None, Escolhida | None]:
         pastas = self.pastas()
@@ -91,15 +124,17 @@ class Biblioteca:
             for arquivo, receita in self._lidas(origem, pastas[origem]):
                 dela = receita.dados.get("jogo", {}).get("chave")
                 if chave is not None and dela == chave:
-                    return Escolhida(receita, origem, arquivo), geral
+                    return self._escolhida(receita, origem, arquivo), geral
                 if dela is None and origem == "sua" and geral is None:
-                    geral = Escolhida(receita, origem, arquivo)
+                    geral = self._escolhida(receita, origem, arquivo)
         return None, geral
 
     def do_jogo(self, chave: str | None) -> Escolhida | None:
         return self._achar(chave)[0]
 
     def para(self, chave: str | None, escolha: str = PELO_JOGO) -> Escolhida:
+        if escolha == SUA_SEMPRE and (importada := self.da_importada()) is not None:
+            return importada
         if escolha != UNIVERSAL_SEMPRE:
             do_jogo, geral = self._achar(chave)
             if do_jogo is not None:

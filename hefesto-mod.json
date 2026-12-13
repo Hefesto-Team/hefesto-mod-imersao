@@ -1,11 +1,12 @@
 {
   "id": "imersao",
   "nome": "Modo imersão",
-  "versao": "0.5.6",
+  "versao": "0.6.1",
   "api": ">=2,<3",
+  "hefesto": "0.9.5.6",
   "licenca": "GPL-3.0-or-later",
   "descricao": "O jogo chega ao controle como no console: o ajuste de cada jogo lê o que acontece na cena e responde com a vibração, os gatilhos e a luz. Sem ajuste próprio, vale o universal.",
-  "aviso": "Extensão independente: não é afiliada à Sony nem endossada por ela. Da internet, a extensão só baixa o índice assinado das receitas da comunidade e a receita do jogo aberto, e o pedido diz qual jogo está aberto.",
+  "aviso": "Extensão independente: não é afiliada à Sony nem endossada por ela.",
   "tipos": [
     "processo"
   ],
@@ -41,7 +42,7 @@
     "escrever:corpo",
     "escrever:alto_falante",
     "publicar:acessorios.estado",
-    "rede:internet"
+    "rede:nenhuma"
   ],
   "opcoes": [
     {
@@ -50,11 +51,20 @@
       "tipo": "escolha",
       "escolhas": [
         "Automático",
-        "Sempre o universal"
+        "Sempre o universal",
+        "Sua receita"
       ],
       "padrao": "Automático",
       "grupo": "Sentir",
       "dica": "Automático: o ajuste próprio do jogo aberto, ou o universal quando ele não tem",
+      "cartao": "Este jogo"
+    },
+    {
+      "id": "receita_importada",
+      "rotulo": "Receita",
+      "tipo": "importar",
+      "formato": "json",
+      "grupo": "Sentir",
       "cartao": "Este jogo"
     },
     {
@@ -582,7 +592,31 @@
       "cartao": "Susto"
     },
     {
-      "id": "tipo_do_l2",
+      "id": "estilo_do_gatilho",
+      "rotulo": "Estilo",
+      "tipo": "escolha",
+      "escolhas": [
+        "Terror",
+        "Tiro",
+        "Corrida",
+        "Luta",
+        "Aventura",
+        "Ritmo",
+        "Geral"
+      ],
+      "padrao": "Geral",
+      "grupo": "Efeitos",
+      "dica": "O L2 e o R2 de cada estilo de jogo",
+      "aparece_com": {
+        "@presente": [
+          "tipo_do_l2",
+          "tipo_do_r2"
+        ]
+      },
+      "cartao": "Impacto nos gatilhos"
+    },
+    {
+      "id": "tipo_do_l2_terror",
       "rotulo": "L2",
       "tipo": "escolha",
       "escolhas": [
@@ -598,14 +632,27 @@
       ],
       "padrao": "Vibração",
       "grupo": "Efeitos",
-      "dica": "O efeito do impacto no L2, da lista da aba Gatilhos",
+      "dica": "O efeito do impacto no L2, no estilo Terror",
       "aparece_com": {
-        "@presente": "tipo_do_l2"
+        "estilo_do_gatilho": "Terror"
       },
-      "cartao": "Impacto nos gatilhos"
+      "cartao": "Impacto nos gatilhos",
+      "herda": {
+        "tipo_do_l2": {
+          "\"Vibração\"": "Vibração",
+          "\"Resistência\"": "Resistência",
+          "\"Disparo\"": "Disparo",
+          "\"Arco\"": "Arco",
+          "\"Galope\"": "Galope",
+          "\"Metralhadora\"": "Metralhadora",
+          "\"Rampa de força\"": "Rampa de força",
+          "\"Curva de força\"": "Curva de força",
+          "\"Vibração por posição\"": "Vibração por posição"
+        }
+      }
     },
     {
-      "id": "tipo_do_r2",
+      "id": "tipo_do_r2_terror",
       "rotulo": "R2",
       "tipo": "escolha",
       "escolhas": [
@@ -621,11 +668,456 @@
       ],
       "padrao": "Vibração",
       "grupo": "Efeitos",
-      "dica": "O efeito do impacto no R2, da lista da aba Gatilhos",
+      "dica": "O efeito do impacto no R2, no estilo Terror",
       "aparece_com": {
-        "@presente": "tipo_do_r2"
+        "estilo_do_gatilho": "Terror"
       },
-      "cartao": "Impacto nos gatilhos"
+      "cartao": "Impacto nos gatilhos",
+      "herda": {
+        "tipo_do_r2": {
+          "\"Vibração\"": "Vibração",
+          "\"Resistência\"": "Resistência",
+          "\"Disparo\"": "Disparo",
+          "\"Arco\"": "Arco",
+          "\"Galope\"": "Galope",
+          "\"Metralhadora\"": "Metralhadora",
+          "\"Rampa de força\"": "Rampa de força",
+          "\"Curva de força\"": "Curva de força",
+          "\"Vibração por posição\"": "Vibração por posição"
+        }
+      }
+    },
+    {
+      "id": "tipo_do_l2_tiro",
+      "rotulo": "L2",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição"
+      ],
+      "padrao": "Vibração",
+      "grupo": "Efeitos",
+      "dica": "O efeito do impacto no L2, no estilo Tiro",
+      "aparece_com": {
+        "estilo_do_gatilho": "Tiro"
+      },
+      "cartao": "Impacto nos gatilhos",
+      "herda": {
+        "tipo_do_l2": {
+          "\"Vibração\"": "Vibração",
+          "\"Resistência\"": "Resistência",
+          "\"Disparo\"": "Disparo",
+          "\"Arco\"": "Arco",
+          "\"Galope\"": "Galope",
+          "\"Metralhadora\"": "Metralhadora",
+          "\"Rampa de força\"": "Rampa de força",
+          "\"Curva de força\"": "Curva de força",
+          "\"Vibração por posição\"": "Vibração por posição"
+        }
+      }
+    },
+    {
+      "id": "tipo_do_r2_tiro",
+      "rotulo": "R2",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição"
+      ],
+      "padrao": "Vibração",
+      "grupo": "Efeitos",
+      "dica": "O efeito do impacto no R2, no estilo Tiro",
+      "aparece_com": {
+        "estilo_do_gatilho": "Tiro"
+      },
+      "cartao": "Impacto nos gatilhos",
+      "herda": {
+        "tipo_do_r2": {
+          "\"Vibração\"": "Vibração",
+          "\"Resistência\"": "Resistência",
+          "\"Disparo\"": "Disparo",
+          "\"Arco\"": "Arco",
+          "\"Galope\"": "Galope",
+          "\"Metralhadora\"": "Metralhadora",
+          "\"Rampa de força\"": "Rampa de força",
+          "\"Curva de força\"": "Curva de força",
+          "\"Vibração por posição\"": "Vibração por posição"
+        }
+      }
+    },
+    {
+      "id": "tipo_do_l2_corrida",
+      "rotulo": "L2",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição"
+      ],
+      "padrao": "Vibração",
+      "grupo": "Efeitos",
+      "dica": "O efeito do impacto no L2, no estilo Corrida",
+      "aparece_com": {
+        "estilo_do_gatilho": "Corrida"
+      },
+      "cartao": "Impacto nos gatilhos",
+      "herda": {
+        "tipo_do_l2": {
+          "\"Vibração\"": "Vibração",
+          "\"Resistência\"": "Resistência",
+          "\"Disparo\"": "Disparo",
+          "\"Arco\"": "Arco",
+          "\"Galope\"": "Galope",
+          "\"Metralhadora\"": "Metralhadora",
+          "\"Rampa de força\"": "Rampa de força",
+          "\"Curva de força\"": "Curva de força",
+          "\"Vibração por posição\"": "Vibração por posição"
+        }
+      }
+    },
+    {
+      "id": "tipo_do_r2_corrida",
+      "rotulo": "R2",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição"
+      ],
+      "padrao": "Vibração",
+      "grupo": "Efeitos",
+      "dica": "O efeito do impacto no R2, no estilo Corrida",
+      "aparece_com": {
+        "estilo_do_gatilho": "Corrida"
+      },
+      "cartao": "Impacto nos gatilhos",
+      "herda": {
+        "tipo_do_r2": {
+          "\"Vibração\"": "Vibração",
+          "\"Resistência\"": "Resistência",
+          "\"Disparo\"": "Disparo",
+          "\"Arco\"": "Arco",
+          "\"Galope\"": "Galope",
+          "\"Metralhadora\"": "Metralhadora",
+          "\"Rampa de força\"": "Rampa de força",
+          "\"Curva de força\"": "Curva de força",
+          "\"Vibração por posição\"": "Vibração por posição"
+        }
+      }
+    },
+    {
+      "id": "tipo_do_l2_luta",
+      "rotulo": "L2",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição"
+      ],
+      "padrao": "Vibração",
+      "grupo": "Efeitos",
+      "dica": "O efeito do impacto no L2, no estilo Luta",
+      "aparece_com": {
+        "estilo_do_gatilho": "Luta"
+      },
+      "cartao": "Impacto nos gatilhos",
+      "herda": {
+        "tipo_do_l2": {
+          "\"Vibração\"": "Vibração",
+          "\"Resistência\"": "Resistência",
+          "\"Disparo\"": "Disparo",
+          "\"Arco\"": "Arco",
+          "\"Galope\"": "Galope",
+          "\"Metralhadora\"": "Metralhadora",
+          "\"Rampa de força\"": "Rampa de força",
+          "\"Curva de força\"": "Curva de força",
+          "\"Vibração por posição\"": "Vibração por posição"
+        }
+      }
+    },
+    {
+      "id": "tipo_do_r2_luta",
+      "rotulo": "R2",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição"
+      ],
+      "padrao": "Vibração",
+      "grupo": "Efeitos",
+      "dica": "O efeito do impacto no R2, no estilo Luta",
+      "aparece_com": {
+        "estilo_do_gatilho": "Luta"
+      },
+      "cartao": "Impacto nos gatilhos",
+      "herda": {
+        "tipo_do_r2": {
+          "\"Vibração\"": "Vibração",
+          "\"Resistência\"": "Resistência",
+          "\"Disparo\"": "Disparo",
+          "\"Arco\"": "Arco",
+          "\"Galope\"": "Galope",
+          "\"Metralhadora\"": "Metralhadora",
+          "\"Rampa de força\"": "Rampa de força",
+          "\"Curva de força\"": "Curva de força",
+          "\"Vibração por posição\"": "Vibração por posição"
+        }
+      }
+    },
+    {
+      "id": "tipo_do_l2_aventura",
+      "rotulo": "L2",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição"
+      ],
+      "padrao": "Vibração",
+      "grupo": "Efeitos",
+      "dica": "O efeito do impacto no L2, no estilo Aventura",
+      "aparece_com": {
+        "estilo_do_gatilho": "Aventura"
+      },
+      "cartao": "Impacto nos gatilhos",
+      "herda": {
+        "tipo_do_l2": {
+          "\"Vibração\"": "Vibração",
+          "\"Resistência\"": "Resistência",
+          "\"Disparo\"": "Disparo",
+          "\"Arco\"": "Arco",
+          "\"Galope\"": "Galope",
+          "\"Metralhadora\"": "Metralhadora",
+          "\"Rampa de força\"": "Rampa de força",
+          "\"Curva de força\"": "Curva de força",
+          "\"Vibração por posição\"": "Vibração por posição"
+        }
+      }
+    },
+    {
+      "id": "tipo_do_r2_aventura",
+      "rotulo": "R2",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição"
+      ],
+      "padrao": "Vibração",
+      "grupo": "Efeitos",
+      "dica": "O efeito do impacto no R2, no estilo Aventura",
+      "aparece_com": {
+        "estilo_do_gatilho": "Aventura"
+      },
+      "cartao": "Impacto nos gatilhos",
+      "herda": {
+        "tipo_do_r2": {
+          "\"Vibração\"": "Vibração",
+          "\"Resistência\"": "Resistência",
+          "\"Disparo\"": "Disparo",
+          "\"Arco\"": "Arco",
+          "\"Galope\"": "Galope",
+          "\"Metralhadora\"": "Metralhadora",
+          "\"Rampa de força\"": "Rampa de força",
+          "\"Curva de força\"": "Curva de força",
+          "\"Vibração por posição\"": "Vibração por posição"
+        }
+      }
+    },
+    {
+      "id": "tipo_do_l2_ritmo",
+      "rotulo": "L2",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição"
+      ],
+      "padrao": "Vibração",
+      "grupo": "Efeitos",
+      "dica": "O efeito do impacto no L2, no estilo Ritmo",
+      "aparece_com": {
+        "estilo_do_gatilho": "Ritmo"
+      },
+      "cartao": "Impacto nos gatilhos",
+      "herda": {
+        "tipo_do_l2": {
+          "\"Vibração\"": "Vibração",
+          "\"Resistência\"": "Resistência",
+          "\"Disparo\"": "Disparo",
+          "\"Arco\"": "Arco",
+          "\"Galope\"": "Galope",
+          "\"Metralhadora\"": "Metralhadora",
+          "\"Rampa de força\"": "Rampa de força",
+          "\"Curva de força\"": "Curva de força",
+          "\"Vibração por posição\"": "Vibração por posição"
+        }
+      }
+    },
+    {
+      "id": "tipo_do_r2_ritmo",
+      "rotulo": "R2",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição"
+      ],
+      "padrao": "Vibração",
+      "grupo": "Efeitos",
+      "dica": "O efeito do impacto no R2, no estilo Ritmo",
+      "aparece_com": {
+        "estilo_do_gatilho": "Ritmo"
+      },
+      "cartao": "Impacto nos gatilhos",
+      "herda": {
+        "tipo_do_r2": {
+          "\"Vibração\"": "Vibração",
+          "\"Resistência\"": "Resistência",
+          "\"Disparo\"": "Disparo",
+          "\"Arco\"": "Arco",
+          "\"Galope\"": "Galope",
+          "\"Metralhadora\"": "Metralhadora",
+          "\"Rampa de força\"": "Rampa de força",
+          "\"Curva de força\"": "Curva de força",
+          "\"Vibração por posição\"": "Vibração por posição"
+        }
+      }
+    },
+    {
+      "id": "tipo_do_l2_geral",
+      "rotulo": "L2",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição"
+      ],
+      "padrao": "Vibração",
+      "grupo": "Efeitos",
+      "dica": "O efeito do impacto no L2, no estilo Geral",
+      "aparece_com": {
+        "estilo_do_gatilho": "Geral"
+      },
+      "cartao": "Impacto nos gatilhos",
+      "herda": {
+        "tipo_do_l2": {
+          "\"Vibração\"": "Vibração",
+          "\"Resistência\"": "Resistência",
+          "\"Disparo\"": "Disparo",
+          "\"Arco\"": "Arco",
+          "\"Galope\"": "Galope",
+          "\"Metralhadora\"": "Metralhadora",
+          "\"Rampa de força\"": "Rampa de força",
+          "\"Curva de força\"": "Curva de força",
+          "\"Vibração por posição\"": "Vibração por posição"
+        }
+      }
+    },
+    {
+      "id": "tipo_do_r2_geral",
+      "rotulo": "R2",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição"
+      ],
+      "padrao": "Vibração",
+      "grupo": "Efeitos",
+      "dica": "O efeito do impacto no R2, no estilo Geral",
+      "aparece_com": {
+        "estilo_do_gatilho": "Geral"
+      },
+      "cartao": "Impacto nos gatilhos",
+      "herda": {
+        "tipo_do_r2": {
+          "\"Vibração\"": "Vibração",
+          "\"Resistência\"": "Resistência",
+          "\"Disparo\"": "Disparo",
+          "\"Arco\"": "Arco",
+          "\"Galope\"": "Galope",
+          "\"Metralhadora\"": "Metralhadora",
+          "\"Rampa de força\"": "Rampa de força",
+          "\"Curva de força\"": "Curva de força",
+          "\"Vibração por posição\"": "Vibração por posição"
+        }
+      }
     },
     {
       "id": "tipo_do_r2_ao_puxar",

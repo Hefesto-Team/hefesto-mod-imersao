@@ -8,6 +8,13 @@ import pytest
 SEM_PULO = "HEFESTO_IMERSAO_SEM_PULO"
 
 
+@pytest.fixture
+def busca_aberta(monkeypatch: pytest.MonkeyPatch) -> None:
+    import comunidade
+
+    monkeypatch.setattr(comunidade, "ABERTA", True)
+
+
 def _pulo_proibido() -> bool:
     return os.environ.get(SEM_PULO) == "1"
 

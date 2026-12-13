@@ -19,6 +19,7 @@ from receita.biblioteca import PASTA_DA_COMUNIDADE
 from receita.formato import CHAVE_DE_JOGO, TAMANHO_MAXIMO, ReceitaRecusada, ler_receita
 
 ENDERECO = "https://raw.githubusercontent.com/Hefesto-Team/hefesto-receitas-imersao/main/"
+ABERTA = False
 CHAVE_PUBLICA = "RWRsvpXda7nQaYoylSuh7T/EnLZkT+oVI+Snnok9KNqlRsrhojRS+rOF"
 ARQUIVO_DO_INDICE = "indice.json"
 ARQUIVO_DA_ASSINATURA = "indice.json.minisig"
@@ -241,6 +242,8 @@ def ler_o_indice(bruto: bytes, minisig: bytes, chave_publica: str = CHAVE_PUBLIC
 
 
 def baixar_da_internet(endereco: str, teto: int) -> bytes:
+    if not ABERTA:
+        raise OSError("o repositório das receitas da comunidade ainda não abriu")
     if not endereco.startswith(ENDERECO):
         raise ValueError("a extensão só baixa do repositório das receitas")
     pedido = urllib.request.Request(endereco, headers={"User-Agent": "hefesto-mod-imersao"})
@@ -340,6 +343,8 @@ class Comunidade:
             (self.dados / PASTA_DA_COMUNIDADE / f"{chave}.json").unlink()
 
     def procurar(self, chave: str | None, agora: bool = False) -> dict[str, Any]:
+        if not ABERTA:
+            return {"tipo": "procurado", "achou": False}
         if not agora and self._no_recuo():
             return {"tipo": "procurado", "achou": False}
         try:

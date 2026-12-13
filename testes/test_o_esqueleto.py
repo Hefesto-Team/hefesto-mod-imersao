@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from apoio import RAIZ, RECEITAS, UM, PortaDeMentira, ate, vibracao_do_jogo
+from apoio import RAIZ, RECEITAS, UM, PortaDeMentira, ate, manifesto_pelo_hefesto, vibracao_do_jogo
 
 import servidor
 
@@ -29,7 +29,7 @@ def test_o_manifesto_vale_no_hefesto_e_o_modo_da_aba_espera_o_hefesto_que_o_conh
     do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
     bruto = _bruto()
     if "modos_de_aba" in do_hefesto.Manifesto.model_fields:
-        manifesto = do_hefesto.ler_manifesto(RAIZ)
+        manifesto = manifesto_pelo_hefesto(do_hefesto)
     else:
         with pytest.raises(do_hefesto.ManifestoRecusadoError, match="modos_de_aba"):
             do_hefesto.ler_manifesto(RAIZ)
@@ -38,9 +38,24 @@ def test_o_manifesto_vale_no_hefesto_e_o_modo_da_aba_espera_o_hefesto_que_o_conh
     assert manifesto.id == "imersao" and manifesto.api == ">=2,<3"
     assert manifesto.licenca == "GPL-3.0-or-later"
     assert do_hefesto.aceita_a_api(manifesto.api)
-    assert [p for p in manifesto.permissoes if p.startswith("rede:")] == ["rede:internet"]
+    assert [p for p in manifesto.permissoes if p.startswith("rede:")] == ["rede:nenhuma"]
     assert [p for p in manifesto.permissoes if p.startswith("publicar:")] == [
         "publicar:acessorios.estado"]
+
+
+def test_o_manifesto_pede_o_hefesto_que_aceita_as_permissoes_e_o_importar(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
+    bruto = _bruto()
+    minima = bruto.get("hefesto")
+    assert isinstance(minima, str), "o manifesto não diz o Hefesto que pede"
+    assert tuple(int(n) for n in minima.split(".")) >= (0, 9, 5, 6), minima
+    monkeypatch.setattr(do_hefesto, "versao_do_hefesto", lambda: "0.9.5.4")
+    with pytest.raises(do_hefesto.ManifestoRecusadoError) as recusa:
+        do_hefesto.ler_manifesto(RAIZ)
+    assert str(recusa.value) == do_hefesto.frase_do_hefesto(bruto["nome"], minima)
+    monkeypatch.setattr(do_hefesto, "versao_do_hefesto", lambda: minima)
+    assert do_hefesto.ler_manifesto(RAIZ).id == "imersao"
 
 
 def test_o_modo_da_aba_tem_a_forma_da_sprint_do_hefesto() -> None:

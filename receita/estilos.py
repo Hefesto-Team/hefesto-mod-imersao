@@ -49,7 +49,6 @@ DO_CATALOGO: dict[str, str] = {
     "point_and_click": AVENTURA,
     "visual_novel": AVENTURA,
     "maratona": AVENTURA,
-    "adulto": AVENTURA,
     "ritmo": RITMO,
 }
 

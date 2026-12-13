@@ -6,7 +6,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from apoio import DOIS, QUATRO_CONTROLES, RAIZ, TRES, UM, EscritasDeMentira
+from apoio import (
+    DOIS,
+    QUATRO_CONTROLES,
+    RAIZ,
+    TRES,
+    UM,
+    EscritasDeMentira,
+    manifesto_pelo_hefesto,
+)
 from test_a_receita_minecraft_dungeons_ii import LINHA_DO_GATILHO, _batimento
 from test_a_receita_minecraft_dungeons_ii import _motor as _dungeons
 from test_o_modo_imersao_usa_o_que_o_hefesto_entrega import (
@@ -82,9 +90,10 @@ def test_as_abas_seguem_a_ordem_do_desenho_e_o_hefesto_aceita_a_janela() -> None
     assert [o["grupo"] for o in manifesto["opcoes"]] == sorted(
         (o["grupo"] for o in manifesto["opcoes"]), key=ABAS.index)
     assert "pagina" not in manifesto and not (RAIZ / "estudio").exists()
-    assert all(o.get("dica") for o in manifesto["opcoes"])
+    falam = [o for o in manifesto["opcoes"] if o["tipo"] != "importar"]
+    assert all(o.get("dica") for o in falam)
     do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
-    lido = do_hefesto.ler_manifesto(RAIZ)
+    lido = manifesto_pelo_hefesto(do_hefesto)
     assert [o.id for o in lido.opcoes] == [o["id"] for o in manifesto["opcoes"]]
     assert [a.id for a in lido.acoes] == [ajustes.ACAO_DE_VER_A_TELA, ajustes.ACAO_DE_PARAR_DE_VER,
                                           *ajustes.TESTES]
@@ -96,7 +105,8 @@ def test_cada_ajuste_da_extensao_e_uma_opcao_da_janela_com_o_mesmo_padrao() -> N
     assert ajustes.PARA_QUEM not in opcoes
     assert (opcoes[ajustes.AJUSTE]["rotulo"], opcoes[ajustes.AJUSTE]["escolhas"],
             opcoes[ajustes.AJUSTE]["padrao"]) == (
-        "Ajuste", [ajustes.AUTOMATICO, ajustes.SEMPRE_O_UNIVERSAL], ajustes.AUTOMATICO)
+        "Ajuste", [ajustes.AUTOMATICO, ajustes.SEMPRE_O_UNIVERSAL, ajustes.SUA_RECEITA],
+        ajustes.AUTOMATICO)
     assert opcoes[ajustes.FORCA]["rotulo"] == "Intensidade"
     assert ajustes.SENTIDO_DA_TELA not in opcoes
     for ident, (_, padrao) in ajustes.SENTIDOS.items():
@@ -189,7 +199,8 @@ SO_NO_UNIVERSAL = {"alivio", "peso_da_mira"}
 def test_toda_receita_de_fabrica_le_as_abas_efeitos_e_susto_com_o_padrao_da_janela(
         arquivo: Any) -> None:
     efeitos = {i: o for i, o in _opcoes().items()
-               if o["grupo"] == "Efeitos" and not i.startswith("tipo_") and i not in ajustes.CANAIS}
+               if o["grupo"] == "Efeitos" and not i.startswith("tipo_") and i not in ajustes.CANAIS
+               and i != ajustes.ESTILO_DO_GATILHO}
     declaradas = ler_receita(arquivo.read_bytes()).secao("entradas")
     fora = {"peso_da_mira"} if arquivo.stem == "universal" else SO_NO_UNIVERSAL
     pedidas = set(efeitos) - fora - set(ajustes.CANAL_DO_CORPO)
@@ -472,8 +483,10 @@ def test_cada_efeito_e_um_cartao_com_o_tipo_dele_e_a_janela_pede_a_faixa_do_alto
         if o.get("grupo") == "Efeitos" and "cartao" in o:
             cartoes.setdefault(o["cartao"], []).append(o["id"])
     assert cartoes["Coração"] == ["coracao", "tipo_do_coracao"]
-    assert cartoes["Impacto nos gatilhos"] == ["impacto_nos_gatilhos", "tipo_do_l2", "tipo_do_r2",
-                                               "tipo_do_r2_ao_puxar"]
+    assert cartoes["Impacto nos gatilhos"] == [
+        "impacto_nos_gatilhos", ajustes.ESTILO_DO_GATILHO,
+        *(ajustes.gatilho_do_estilo(lado, e) for e in ajustes.ESTILOS_DO_GATILHO
+          for lado in ajustes.LADOS_DO_IMPACTO), "tipo_do_r2_ao_puxar"]
     assert cartoes["Susto"][:2] == ["susto_no_alto_falante", "susto_no_tato"]
     assert opcoes["coracao"]["rotulo"] == opcoes["coracao"]["cartao"] == "Coração"
     assert {opcoes[i]["canal"] for i in ("canal_haptica", "canal_motor", "canal_gatilho",
@@ -491,7 +504,7 @@ def test_cada_efeito_e_um_cartao_com_o_tipo_dele_e_a_janela_pede_a_faixa_do_alto
 def test_a_chave_da_memoria_so_aparece_com_a_receita_que_le_ou_com_a_chave_ja_ligada() -> None:
     manifesto_do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
     opcoes_do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.opcoes")
-    lido = manifesto_do_hefesto.ler_manifesto(RAIZ)
+    lido = manifesto_pelo_hefesto(manifesto_do_hefesto)
 
     def aparece(extensao: servidor.Extensao) -> bool:
         return "memoria" in opcoes_do_hefesto.aparecem(lido, _padroes(), extensao.presentes())

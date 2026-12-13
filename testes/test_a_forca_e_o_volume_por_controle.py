@@ -6,13 +6,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from apoio import DOIS, QUATRO, TRES, UM, EscritasDeMentira, Recusa
+from apoio import DOIS, QUATRO, TRES, UM, EscritasDeMentira, Recusa, manifesto_pelo_hefesto
 from test_o_universal import TIQUE, microfone, na_mao, som
 
 import opcoes as ajustes
 import servidor
 
-MESA_MISTA = [
+MESA_MISTA: list[dict[str, Any]] = [
     {"uniq": UM, "jogador": 1, "cor": "Cosmic Red", "transporte": "usb"},
     {"uniq": DOIS, "jogador": 2, "cor": "Starlight Blue", "transporte": "bt"},
     {"uniq": TRES, "jogador": 3, "cor": "White", "transporte": "usb"},
@@ -95,11 +95,13 @@ def test_cada_cartao_pela_cor_leva_a_forca_e_o_volume_lado_a_lado(tmp_path: Path
         f"{c['cor']} · {c['transporte'].upper()}" for c in MESA_MISTA]
     for aparelho in aparelhos:
         assert [(c["id"], c["rotulo"], c["tipo"], c["valor"]) for c in aparelho["controles"]] == [
-            ("forca", "Força", "escolha", "100"), ("volume", "Volume", "escolha", "100")]
-        assert all(len(c["rotulo"]) <= 6 and c["dica"] for c in aparelho["controles"])
+            ("forca", "Força", "escolha", "100"), ("volume", "Volume", "escolha", "100"),
+            (ajustes.CONTROLE_DO_IMPACTO, "Impacto nos gatilhos", "chave", True)]
+        assert all(len(c["rotulo"]) <= 6 and c["dica"] for c in aparelho["controles"]
+                   if c["tipo"] == "escolha")
     do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.porta")
-    manifesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto").ler_manifesto(
-        servidor.AQUI)
+    manifesto = manifesto_pelo_hefesto(
+        pytest.importorskip("hefesto_dualsense4unix.mods.manifesto"))
     assert manifesto.aparelhos_controles.grupo == "Controles"
     validado = do_hefesto.estado_dos_acessorios("imersao", porta.estados[-1],
                                                 acoes_dos_aparelhos=frozenset({"ligar"}))
@@ -154,7 +156,7 @@ def test_o_nivel_fica_guardado_com_os_calados_e_o_torto_nao_muda_nada(tmp_path: 
     assert de_novo.niveis == {"forca": {"jogador-2": 75}, "volume": {}}
     assert de_novo.calados == frozenset({"jogador-3"})
     cartao = next(a for a in de_novo.aparelhos() if a["id"] == "jogador-2")
-    assert [c["valor"] for c in cartao["controles"]] == ["75", "100"]
+    assert [c["valor"] for c in cartao["controles"]] == ["75", "100", True]
     assert all("aa:bb" not in json.dumps(a) for a in de_novo.aparelhos())
 
 

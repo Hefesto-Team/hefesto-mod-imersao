@@ -34,7 +34,7 @@ MODOS_QUE_CALAM = ("nativo", "steam_input")
 ATE_MS_DO_CORPO = 5000
 ATE_MS_DO_ALTO_FALANTE = 5000
 CANAL_DO_ALTO_FALANTE = "alto_falante"
-ATE_MS_DO_GATILHO_CONTINUO = 5000
+ATE_MS_DO_CONTINUO = 5000
 CANAL_DO_CORPO = "corpo"
 METODOS_COM_EFEITO = ("luz.set", "vibracao.set", "gatilho.set", "haptica.tocar", "som.tocar",
                       "leds.set")
@@ -55,7 +55,7 @@ def motivo_da_recusa(codigo: Any, dados: Any) -> str:
         if modo in MODOS_QUE_CALAM:
             return str(modo)
         vence = dados.get("vence")
-        if isinstance(vence, str) and vence.startswith("extensao"):
+        if isinstance(vence, str) and vence.startswith("extensao"):  # (noqa-acento): o nome da extensão na porta
             return "outra_extensao"
     if isinstance(codigo, int) and not isinstance(codigo, bool):
         return MOTIVOS_POR_CODIGO.get(codigo, f"recusa_{abs(codigo)}")
@@ -384,6 +384,8 @@ class Saida:
                     "uniq": uniq, "rgb": p["rgb"], "brilho": p["brilho"]}, False)
                 if "fim_ms" in p:
                     self._fins[(uniq, "luz", "-")] = p["fim_ms"]
+                else:
+                    self._continuos.add((uniq, "luz", "-"))
             elif canal == "som":
                 som = {"uniq": uniq, "som": p["som"], "volume": p["volume"]}
                 for campo in ("t", "dura_s"):
@@ -414,6 +416,8 @@ class Saida:
                                                  "params": []}, True)
             elif canal == "haptica" and params["forca"]:
                 desejo[chave] = ("haptica.tocar", {**params, "forca": 0.0, "ate_ms": 0}, True)
+            elif canal == "luz" and chave in self._fim_escrito and self._fim_escrito[chave] is None:
+                desejo[chave] = ("luz.set", dict(params), True)
         self._no_motor = {uniq: frozenset(marcas) for uniq, marcas in no_motor.items()}
         self._quem = {chave: frozenset(quem_pediu) for chave, quem_pediu in quem.items()}
         return desejo
@@ -469,16 +473,22 @@ class Saida:
                 continue
             antes = self.escrito.get(chave)
             continuo = chave in self._continuos
+            solta = zero and metodo == "luz.set"
             vence = (metodo == "vibracao.set" or chave in self._falhou or continuo) and (
                 antes is not None and not zero and t_ms - antes[0] >= RENOVA_MS)
-            if (antes is not None and antes[1] == params and not vence
+            if (antes is not None and antes[1] == params and not vence and not solta
                     and self._fim_escrito.get(chave) == self._fins.get(chave)):
                 self._em_dia(chave)
                 continue
             batida = self._batida(chave, antes, params)
             liga = batida and bool(params["forte"] or params["fraco"])
             reserva = VAGA_DO_EVENTO + 1 if liga else 0
-            fim = t_ms + ATE_MS_DO_GATILHO_CONTINUO if continuo else self._fins.get(chave)
+            if continuo:
+                fim: float | None = t_ms + ATE_MS_DO_CONTINUO
+            elif solta:
+                fim = t_ms + 1
+            else:
+                fim = self._fins.get(chave)
             if await self._escrever(t_ms, chave, metodo, params, zero and not batida, reserva,
                                     fim, continuo):
                 self._em_dia(chave)
@@ -536,7 +546,7 @@ class Saida:
                                                     "repete": escolhido.repete})
         except (RuntimeError, OSError, asyncio.TimeoutError) as exc:
             self.sem_haptica = True
-            if getattr(exc, "codigo", None) == METODO_DESCONHECIDO:
+            if getattr(exc, "codigo", None) == METODO_DESCONHECIDO:  # (noqa-acento)
                 self._diario("a porta não toca háptica: o padrão segue pelo motor")
             else:
                 self._diario(f"haptica.registrar recusado ({exc}): o padrão segue pelo motor")

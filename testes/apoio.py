@@ -30,6 +30,23 @@ class Recusa(RuntimeError):
         self.codigo = codigo
 
 
+def manifesto_pelo_hefesto(do_hefesto: Any) -> Any:
+    try:
+        return do_hefesto.ler_manifesto(RAIZ)
+    except do_hefesto.ManifestoRecusadoError as exc:
+        bruto = json.loads((RAIZ / "hefesto-mod.json").read_text(encoding="utf-8"))
+        minima = str(bruto.get("hefesto", ""))
+        if (do_hefesto.hefesto_aceita(minima)
+                or str(exc) != do_hefesto.frase_do_hefesto(bruto["nome"], minima)):
+            raise
+    de_verdade = do_hefesto.versao_do_hefesto
+    do_hefesto.versao_do_hefesto = lambda: minima
+    try:
+        return do_hefesto.ler_manifesto(RAIZ)
+    finally:
+        do_hefesto.versao_do_hefesto = de_verdade
+
+
 def porta_do_hefesto() -> Any:
     try:
         return importlib.import_module("hefesto_dualsense4unix.mods.porta")

@@ -1,6 +1,6 @@
 [project]
 name = "hefesto-mod-imersao"
-version = "0.5.6"
+version = "0.6.1"
 description = "O Modo imersão do Hefesto: o motor de receitas que leva a cena do jogo ao controle"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"
@@ -14,3 +14,13 @@ extend-select = ["E402", "S307"]
 
 [tool.mypy]
 python_version = "3.10"
+
+# O numpy chega ao mypy só pelo Hefesto (o `mods.porta` importa o `tato_vivo`, que o usa), e a régua
+# da suíte reprova o primeiro import dele na extensão. Os stubs do numpy 2.5 trazem o `type X = ...`
+# da 3.12: lidos com o piso da 3.10, o mypy para no primeiro (medido em 06/12/2026, numpy 2.5.5 da
+# `.venv` do Hefesto). Só os stubs do numpy ficam de fora; o `follow_imports_for_stubs` faz o
+# `skip` valer para os `.pyi`.
+[[tool.mypy.overrides]]
+module = ["numpy", "numpy.*"]
+follow_imports = "skip"
+follow_imports_for_stubs = true

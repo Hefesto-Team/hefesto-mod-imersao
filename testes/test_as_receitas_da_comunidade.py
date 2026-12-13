@@ -31,6 +31,8 @@ from comunidade import (
 )
 from receita.biblioteca import Biblioteca
 
+pytestmark = pytest.mark.usefixtures("busca_aberta")
+
 SEMENTE = bytes(range(32))
 OUTRA = bytes(range(1, 33))
 IDENT = b"provas00"

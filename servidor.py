@@ -37,6 +37,7 @@ from receita import estilos  # noqa: E402
 from receita.biblioteca import (  # noqa: E402
     ARQUIVO_DE_ANTES,
     PELO_JOGO,
+    SUA_SEMPRE,
     UNIVERSAL_SEMPRE,
     Biblioteca,
     Escolhida,
@@ -118,6 +119,7 @@ MOTIVO_CALADO = "o controle está desligado na extensão"
 MOTIVO_SEM_O_EFEITO = "a receita de agora não tem este efeito"
 MOTIVO_DESLIGADO = "o efeito está desligado na janela"
 MOTIVO_SEM_FORCA = "a força deste controle está em zero"
+MOTIVO_SEM_IMPACTO = "o impacto nos gatilhos está desligado neste controle"
 MOTIVO_CEDEU = "o jogo vibra mais forte neste controle agora"
 MOTIVO_NAO_CHEGOU = "o efeito não chegou a este controle"
 MOTIVO_TETO = "o teto de efeitos deste controle está cheio"
@@ -279,7 +281,14 @@ def lista_curta(nomes: list[str], teto: int = TETO_DO_VALOR) -> str:
 
 
 def escolha_da_receita(opcoes: dict[str, Any]) -> str:
-    return UNIVERSAL_SEMPRE if ajustes.sempre_o_universal(opcoes) else PELO_JOGO
+    if ajustes.sempre_o_universal(opcoes):
+        return UNIVERSAL_SEMPRE
+    return SUA_SEMPRE if ajustes.sua_receita(opcoes) else PELO_JOGO
+
+
+def pasta_da_pessoa(dados: Path | None) -> Path | None:
+    opcoes = os.environ.get("HEFESTO_MOD_OPCOES")
+    return Path(opcoes).parent if opcoes else dados
 
 
 def tensao_da_cena(clima: int, limiar: int) -> str:
@@ -462,6 +471,7 @@ class Extensao:
             receita, "universal" if receita.universal else "sua")
         self.receita = self.escolhida.receita
         self.biblioteca = biblioteca
+        self.importada_vista = biblioteca.marca_da_importada() if biblioteca else None
         self.dados = dados
         self.jogo: str | None = None
         self.vendo = False
@@ -483,6 +493,7 @@ class Extensao:
         self._inicio_do_ultimo = float("-inf")
         self.controles: list[dict[str, Any]] = []
         self.calados = ajustes.controles_calados(dados)
+        self.sem_impacto = ajustes.controles_calados(dados, ajustes.SEM_IMPACTO)
         self.niveis = ajustes.niveis_dos_controles(dados)
         self.ultimo_estado: dict[str, Any] | None = None
         self.estilo_do_jogo: str | None = None
@@ -551,8 +562,18 @@ class Extensao:
             resultado["memoria_ligada"] = self.memoria_vale
         return {**resultado, "origem": self.escolhida.rotulo}
 
+    def _importada_mudou(self) -> bool:
+        return (self.biblioteca is not None
+                and self.biblioteca.marca_da_importada() != self.importada_vista)
+
+    def _sem_busca(self) -> bool:
+        if self.escolha == UNIVERSAL_SEMPRE:
+            return True
+        return (self.escolha == SUA_SEMPRE and self.biblioteca is not None
+                and self.biblioteca.da_importada() is not None)
+
     def procurar_em_fundo(self) -> None:
-        if self.comunidade is None or self.escolha == UNIVERSAL_SEMPRE:
+        if self.comunidade is None or self._sem_busca():
             return
         if self.procurando is None or self.procurando.done():
             self.procurando = tarefa_de_fundo(
@@ -562,7 +583,7 @@ class Extensao:
         while True:
             buscado = self.jogo
             resultado = await self.procurar()
-            if self.jogo is None or self.jogo == buscado or self.escolha == UNIVERSAL_SEMPRE:
+            if self.jogo is None or self.jogo == buscado or self._sem_busca():
                 return resultado
 
     def anotar(self, vencedores: dict[Vaga, Pedido]) -> None:
@@ -760,12 +781,14 @@ class Extensao:
     def aparelhos(self) -> list[dict[str, Any]]:
         return [{"id": ident, "nome": ajustes.nome_na_janela(c, n),
                  "ligado": ident not in self.calados,
-                 "controles": ajustes.controles_do_cartao(self.niveis, ident)}
+                 "controles": ajustes.controles_do_cartao(self.niveis, ident,
+                                                          ident not in self.sem_impacto)}
                 for n, (ident, c) in enumerate(self._por_id(), 1)]
 
     def _calar(self) -> None:
         por_id = self._por_id()
         self.motor.calar({c["uniq"] for ident, c in por_id if ident in self.calados})
+        self.motor.calar_o_gatilho({c["uniq"] for ident, c in por_id if ident in self.sem_impacto})
         self.motor.nivelar({c["uniq"]: (
             ajustes.nivel(self.niveis, ajustes.CONTROLE_DA_FORCA, ident) / 100,
             ajustes.nivel(self.niveis, ajustes.CONTROLE_DO_VOLUME, ident) / 100)
@@ -774,7 +797,8 @@ class Extensao:
     def _guardar_os_controles(self) -> None:
         if self.dados is not None:
             with contextlib.suppress(OSError):
-                ajustes.guardar_os_controles(self.dados, self.calados, self.niveis)
+                ajustes.guardar_os_controles(self.dados, self.calados, self.niveis,
+                                             self.sem_impacto)
 
     async def nivelar(self, controle: str, alvo: Any, valor: Any) -> None:
         if not isinstance(alvo, str):
@@ -796,13 +820,26 @@ class Extensao:
             self._calar()
         await self.publicar_se_mudou()
 
+    async def impactar(self, alvo: Any, valor: Any) -> None:
+        if not isinstance(alvo, str) or not isinstance(valor, bool):
+            return
+        sem_impacto = ajustes.sentir(self.sem_impacto, alvo, valor)
+        if sem_impacto != self.sem_impacto:
+            self.sem_impacto = sem_impacto
+            self._guardar_os_controles()
+            self._calar()
+        await self.publicar_se_mudou()
+
     async def escolher(self) -> None:
         if self.biblioteca is None:
             return
+        self.biblioteca.nome_da_importada = ajustes.nome_da_importada(self.opcoes)
+        self.importada_vista = self.biblioteca.marca_da_importada()
         self.do_jogo = (self.biblioteca.do_jogo(self.jogo)
                         if self.escolha == UNIVERSAL_SEMPRE else None)
         nova = self.biblioteca.para(self.jogo, self.escolha)
-        if nova.marca == self.escolhida.marca and nova.receita.dados == self.receita.dados:
+        if (nova.marca == self.escolhida.marca and nova.nome == self.escolhida.nome
+                and nova.receita.dados == self.receita.dados):
             return
         self.escolhida, self.receita = nova, nova.receita
         self._recusas_ditas.clear()
@@ -818,7 +855,7 @@ class Extensao:
         alvos = [c["uniq"] for c in self.controles]
         self.saida.recusados = {k: v for k, v in self.saida.recusados.items()
                                 if k[0] not in alvos}
-        tocados = self.motor.testar(ajustes.TESTES[acao])
+        tocados = self.motor.testar(ajustes.TESTES[acao], tipos=self._tipos_do_teste(acao))
         diario(f"teste: {', '.join(tocados)}" if tocados
                else "teste: a receita de agora não tem este efeito")
         efeitos = self.receita.secao("efeitos")
@@ -835,9 +872,19 @@ class Extensao:
                 teste.decidir(uniq, False, MOTIVO_SEM_O_EFEITO)
             elif desligado:
                 teste.decidir(uniq, False, MOTIVO_DESLIGADO)
+            elif canais <= {"gatilho"} and ident in self.sem_impacto:
+                teste.decidir(uniq, False, MOTIVO_SEM_IMPACTO)
             elif ajustes.nivel(self.niveis, ajustes.CONTROLE_DA_FORCA, ident) <= 0:
                 teste.decidir(uniq, False, MOTIVO_SEM_FORCA)
         return teste
+
+    def _tipos_do_teste(self, acao: str) -> dict[str, Any]:
+        if ajustes.TESTES[acao] != ajustes.LADOS_DO_IMPACTO:
+            return {}
+        mostrado = self.opcoes.get(ajustes.ESTILO_DO_GATILHO)
+        estilo = mostrado if mostrado in ajustes.ESTILOS_DO_GATILHO else estilos.GERAL
+        return {lado: valor for lado, valor in ajustes.gatilhos_do_estilo(
+            self.opcoes, estilo).items() if valor is not None}
 
     async def responder_o_teste(self, teste: Teste, para: str) -> None:
         try:
@@ -883,12 +930,14 @@ class Extensao:
         self.tela = TELA_VENDO if vendo else None
         self.opcoes = ajustes.com_a_tela(self.opcoes, vendo)
         self.motor.ajustar(self.opcoes)
+        self.aplicar_o_gatilho()
         with contextlib.suppress(RuntimeError, ConnectionError, asyncio.TimeoutError):
             await self.assinar()
         await self.publicar_se_mudou()
 
     def aplicar_o_estilo(self) -> None:
         escolha = self.opcoes.get(estilos.OPCAO, estilos.PELO_JOGO)
+        self.aplicar_o_gatilho()
         if not (isinstance(escolha, str) and escolha in estilos.PRESETS) and not self.estilo_dito:
             self.preset = None
             self.motor.estilo()
@@ -896,12 +945,22 @@ class Extensao:
         self.preset = estilos.preset(escolha, self.estilo_do_jogo)
         self.motor.estilo(*estilos.do_preset(self.preset))
 
+    def aplicar_o_gatilho(self) -> None:
+        estilo = estilos.preset(self.opcoes.get(estilos.OPCAO), self.estilo_do_jogo)
+        for lado, valor in ajustes.gatilhos_do_estilo(self.opcoes, estilo).items():
+            if valor is None:
+                self.motor.opcoes.pop(lado, None)
+            else:
+                self.motor.opcoes[lado] = valor
+        self.motor.acordar()
+
     async def reler_as_opcoes(self) -> None:
-        antes = self.escolha
+        antes = (self.escolha, ajustes.nome_da_importada(self.opcoes))
         self.opcoes = ajustes.com_a_tela(ler_as_opcoes(self.dados), self.vendo)
         self.motor.ajustar(self.opcoes)
         self.aplicar_o_estilo()
-        if self.escolha != antes:
+        if ((self.escolha, ajustes.nome_da_importada(self.opcoes)) != antes
+                or self._importada_mudou()):
             await self.escolher()
             if self.jogo is not None:
                 self.procurar_em_fundo()
@@ -972,6 +1031,9 @@ class Extensao:
                                         ajustes.CONTROLE_DO_VOLUME)):
             await self.nivelar(str(dados.get("acao")), dados.get("alvo"), dados.get("valor"))  # (noqa-acento)
         elif (topico == "extensao.acao" and isinstance(dados, dict)
+              and dados.get("acao") == ajustes.CONTROLE_DO_IMPACTO):  # (noqa-acento)
+            await self.impactar(dados.get("alvo"), dados.get("valor"))
+        elif (topico == "extensao.acao" and isinstance(dados, dict)
               and dados.get("acao") in ajustes.TESTES):  # (noqa-acento)
             teste = self.testar(str(dados.get("acao")))  # (noqa-acento)
             if isinstance(para := dados.get("id"), str) and para:
@@ -1009,8 +1071,10 @@ async def rodar(ao_nascer: Callable[[Extensao], None] | None = None) -> int:
             ajustes.migrar(dados)
     porta = await Porta.abrir(caminho)
     await porta.pedir("mod.ola", {"ficha": ficha})
-    biblioteca = Biblioteca(PASTA_DAS_ESTUDADAS, dados, carregar_o_universal, diario)
+    biblioteca = Biblioteca(PASTA_DAS_ESTUDADAS, dados, carregar_o_universal, diario,
+                            ajustes.arquivo_da_importada(pasta_da_pessoa(dados)))
     opcoes = ler_as_opcoes(dados)
+    biblioteca.nome_da_importada = ajustes.nome_da_importada(opcoes)
     extensao = Extensao(porta, biblioteca.para(None, escolha_da_receita(opcoes)), biblioteca,
                         dados, Comunidade(dados) if dados is not None else None)
     if fora := topicos_fora_da_porta(extensao.receita):

@@ -7,7 +7,7 @@ from itertools import pairwise
 from typing import Any
 
 import pytest
-from apoio import DOIS, QUATRO, RAIZ, TRES, UM, EscritasDeMentira, Recusa
+from apoio import DOIS, QUATRO, RAIZ, TRES, UM, EscritasDeMentira, Recusa, manifesto_pelo_hefesto
 from test_o_universal import TIQUE
 
 import opcoes as ajustes
@@ -237,4 +237,4 @@ def test_o_manifesto_pede_o_corpo_e_a_janela_tem_os_dois_com_o_padrao_da_extensa
         "hefesto_dualsense4unix.daemon.subsystems.padroes_de_vibracao")
     assert set(ajustes.TIPOS_DOS_GATILHOS.values()) <= set(vibracao.PADROES)
     do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
-    assert "escrever:corpo" in do_hefesto.ler_manifesto(RAIZ).permissoes
+    assert "escrever:corpo" in manifesto_pelo_hefesto(do_hefesto).permissoes

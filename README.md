@@ -4,15 +4,19 @@ O **Modo imersão** do Hefesto, numa extensão: um motor de receitas que lê a c
 das modificações e a leva ao controle, pela vibração, pelos gatilhos adaptativos, pela luz, pela háptica e
 pelo alto-falante. Licença GPL-3.0-or-later (`LICENSE`).
 
-> **Aviso.** Extensão independente: não é afiliada à Sony nem endossada por ela. Da internet, a
-> extensão só baixa o índice assinado das receitas da comunidade e a receita do jogo aberto (o
-> manifesto declara `rede:internet`), e o pedido diz qual jogo está aberto.
+> **Aviso.** Extensão independente: não é afiliada à Sony nem endossada por ela. Nesta versão a
+> extensão não vai à internet: o manifesto declara `rede:nenhuma` (veja «As receitas da comunidade»).
 
-**Estado (0.5.6, 16/11/2026):** em uso desde 16/11. O formato da receita, o validador, o motor, o
+**Estado (0.6.1, 05/12/2026):** em uso desde 16/11. O formato da receita, o validador, o motor, o
 universal que vale em todo jogo e as receitas por jogo tocam o controle pela porta do Hefesto, de um
-a quatro controles; a janela tem as abas Sentir, Efeitos e Controles, e as provas rodam contra uma
-porta de mentira. Pede o Python 3.10 ou mais novo: com um menor, o processo sai com o código 2 e uma
-linha no diário.
+a quatro controles, no cabo e no rádio; a janela tem as abas Sentir, Efeitos e Controles, e as provas
+rodam contra uma porta de mentira. A 0.6.0 traz o Som baixinho do universal no alto-falante de cada
+controle, a receita importada de um arquivo e a conexão de
+cada controle no cartão dele; a busca das receitas da comunidade fica desligada até o repositório
+delas abrir. A 0.6.1 escolhe o L2 e o R2 do impacto nos gatilhos por estilo de jogo, e cada
+controle liga ou desliga o impacto no cartão dele. Pede o Hefesto 0.9.5.6 ou mais novo (o campo `hefesto` do manifesto: o 0.9.5.4 recusa o
+`escrever:corpo`, o `escrever:alto_falante` e o `json` do «Importar») e o Python 3.10 ou mais novo
+(com um menor, o processo sai com o código 2 e uma linha no diário).
 
 ## Como funciona
 
@@ -23,7 +27,8 @@ sentidos  →  derivados  →  estados  →  regras  →  efeitos  →  a porta
 
 - O processo (`servidor.py`) roda com `python3 -I` e só a biblioteca padrão. A receita se escolhe
   pelo jogo aberto (`perfil.jogo`), pela `jogo.chave` do arquivo (`receita/biblioteca.py`): a sua
-  (`$HEFESTO_MOD_DADOS/receitas/*.json`, e o `receita.json` de antes, que vale em todo jogo), a
+  (a importada pela linha «Receita» da janela, que o Hefesto guarda ao lado do `opcoes.json`, depois
+  `$HEFESTO_MOD_DADOS/receitas/*.json`, e o `receita.json` de antes, que vale em todo jogo), a
   estudada (`receitas/estudadas/`), a da comunidade e, sem nenhuma, o **universal**
   (`receitas/universal.json`). A recusada não vale, e o diário diz a linha do erro. A troca entra
   no tique seguinte e devolve ao jogo o canal da receita velha; a faixa do alto da janela diz qual
@@ -32,7 +37,7 @@ sentidos  →  derivados  →  estados  →  regras  →  efeitos  →  a porta
   e o arrasto ao vivo. O «Ajuste» em «Sempre o universal» ignora a receita do jogo, e a faixa diz
   que o jogo aberto a tem na linha «Ajuste do jogo» (a sua, pelo nome do arquivo; a estudada e a
   da comunidade, pela origem); em «Automático», vale a do
-  jogo aberto, e o universal quando ele não tem. A escolha da «Receita» de
+  jogo aberto, e o universal quando ele não tem; em «Sua receita», a importada vale em todo jogo. A escolha da «Receita» de
   antes da 0.5.6 vira a do «Ajuste» de mesmo sentido, e o «O golpe vai para» sai: o golpe vai a
   quem levou.
 - No alto da janela, no lugar da coluna «Agora», a faixa diz se a extensão está tocando (com o nome
@@ -55,13 +60,23 @@ sentidos  →  derivados  →  estados  →  regras  →  efeitos  →  a porta
   um cartão por efeito (o `cartao` de cada opção), com a força, o tipo e o que mais o efeito tem, e
   o «Testar» no pé do cartão que tem teste (cada um responde à janela, controle a controle e pela
   cor do plástico, se tocou ou por que não); os do Terror levam a marca. O Susto leva as duas
-  chaves, o intervalo, a duração (100 a 1500 ms), o volume, a força e o tipo. Cada cartão só
+  chaves, o intervalo, a duração (100 a 1500 ms), o volume, a força e o tipo. O «Impacto nos
+  gatilhos» leva a escolha «Estilo» (Terror, Tiro, Corrida, Luta, Aventura, Ritmo e Geral; nasce em
+  Geral) e, abaixo dela, o L2 e o R2 daquele estilo, com o padrão do universal: a escolha só diz qual
+  par se edita, e o motor toca o par do estilo que vale no jogo (o do cartão «Este jogo», ou o do
+  jogo aberto, ou o geral), em toda receita que cita o `$tipo_do_l2`/`$tipo_do_r2`; o «Testar» toca
+  o par que o cartão mostra. O L2 e o R2 de um só, de antes da 0.6.1, vão para os sete estilos pelo
+  `herda` de cada par, que a janela mostra. Cada cartão só
   aparece quando a receita que vale tem o efeito dele (o `@presente` pelos `presentes` do estado).
-  Controles: um cartão por controle conectado, pela cor do plástico, com a chave «Sente os efeitos»
+  Controles: um cartão por controle conectado, pela cor do plástico e a conexão dele («· USB» ou
+  «· BT», cabo e rádio na mesma lista), com a chave «Sente os efeitos»
   (o desligado não recebe nada da extensão), a Força e o Volume dele (0 a 100 %, de 25 em 25; os
   dois nascem em 100 %: valem juntos, vezes a Intensidade, a Força em tudo menos o
-  alto-falante e o Volume só nele); a
-  escolha fica em `controles.json`, pelo número do jogador. Os ajustes da aba Sentir moram em
+  alto-falante e o Volume só nele) e a chave «Impacto nos gatilhos», que nasce ligada: desligada,
+  nada da receita chega aos gatilhos daquele controle (o impacto do golpe e a resistência ao
+  puxar), o jogo fica com eles e o resto segue; o tipo vem do estilo. A
+  escolha fica em `controles.json`, pelo número do jogador, e segue o controle que volta por outra
+  porta. Os ajustes da aba Sentir moram em
   `opcoes.py` e valem em toda receita, como o Som no corpo e os Gatilhos que vibram, que aparecem
   sempre.
 - A cada minuto em que houve jogo, uma linha do diário conta, por controle e pela cor, o que tocou
@@ -137,7 +152,7 @@ Exemplos em `testes/receitas/`.
 `receitas/universal.json` vale em todo jogo sem receita: o estalo forte de um lado vibra o motor
 daquele lado (e as luzes de jogador do lado, com «Lado na luz», que nasce desligado); a rajada de
 rumble pinta a barra de vermelho no controle que levou; o golpe dado pede o impacto no gatilho que
-atacou; a tensão (o batimento do rumble, o dano recente, o silêncio longo e o controle parado na
+atacou, no L2 e no R2 do estilo que vale; a tensão (o batimento do rumble, o dano recente, o silêncio longo e o controle parado na
 mão, juntos) toca o coração de 60 a 140 bpm, e o barulho súbito no microfone o acalma; o estalo
 forte com a cena tensa toca o susto, o recorte do próprio estalo do jogo no alto-falante. O perigo
 (a tensão e o dano recente) pesa a mira de 1 a 0,6, e o alívio a devolve.
@@ -168,6 +183,12 @@ Em `receitas/estudadas/`, uma por jogo, valem quando o jogo abre e quem joga nã
   a resistência de arco ao puxar (opção «R2 ao puxar», com «Solto» para deixar o gatilho livre). Sem memória.
 
 ## As receitas da comunidade
+
+**Desligada nesta versão.** O repositório `hefesto-receitas-imersao` ainda não existe, e desde a
+0.6.0 a extensão não o procura: nenhum pedido sai, e o jogo aberto não é dito a ninguém
+(`comunidade.ABERTA`); o manifesto pede `rede:nenhuma`, e a caixa do Hefesto (o `bwrap`, onde
+há) corta a rede do processo. O universal, a estudada, a sua e a importada seguem valendo. O que segue descreve a busca
+como ela volta quando o repositório abrir, junto com o `rede:internet` e o aviso do manifesto.
 
 Moram no repositório `hefesto-receitas-imersao` (as receitas são CC0). A extensão baixa o índice
 uma vez por dia (depois de uma falha espera 1 h, 6 h e um dia, e em «Sempre o universal» não busca), e só o aceita com a assinatura que fecha com a chave

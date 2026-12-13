@@ -28,6 +28,7 @@ from apoio import (
     PortaDeMentira,
     Recusa,
     conferir_a_assinatura,
+    manifesto_pelo_hefesto,
 )
 
 import opcoes as ajustes
@@ -236,7 +237,7 @@ def test_trocar_de_receita_muda_os_presentes_e_republica(tmp_path: Path) -> None
 def test_a_janela_mostra_so_o_efeito_que_a_receita_tem_e_a_chave_da_memoria() -> None:
     manifesto_do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
     opcoes_do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.opcoes")
-    lido = manifesto_do_hefesto.ler_manifesto(RAIZ)
+    lido = manifesto_pelo_hefesto(manifesto_do_hefesto)
     memoria = [o for o in lido.opcoes if o.tipo == "memoria"]
     assert [(o.id, o.grupo, o.padrao) for o in memoria] == [("memoria", "Sentir", None)]
     assert "linhas" in _manifesto()["agora"]

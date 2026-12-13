@@ -8,6 +8,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from receita.estilos import PRESETS
+
 ARQUIVO_DAS_OPCOES = "opcoes.json"
 ARQUIVO_DOS_CONTROLES = "controles.json"
 ACAO_DE_LIGAR = "ligar"
@@ -28,14 +30,24 @@ FORCA_PADRAO = 100.0
 AJUSTE = "receita"
 AUTOMATICO = "Automático"
 SEMPRE_O_UNIVERSAL = "Sempre o universal"
+SUA_RECEITA = "Sua receita"
+RECEITA_IMPORTADA = "receita_importada"
+SUFIXO_DO_IMPORTADO = ".importado"
 AJUSTES_DE_ANTES = {"Pelo jogo": AUTOMATICO, "Universal": SEMPRE_O_UNIVERSAL}
 PARA_QUEM = "para_quem"
 CONTROLE_DA_FORCA = "forca"
 CONTROLE_DO_VOLUME = "volume"
+CONTROLE_DO_IMPACTO = "impacto"
+SEM_IMPACTO = "sem_impacto"
+ROTULO_DO_IMPACTO = "Impacto nos gatilhos"
+DICA_DO_IMPACTO = "Desligado, os gatilhos deste controle ficam só com o jogo"
 NIVEIS_DO_CONTROLE = (0, 25, 50, 75, 100)
 NIVEL_PADRAO = 100
 NIVEL_DO_SOM_BAIXINHO = NIVEIS_DO_CONTROLE[1]
 FONTE_DO_SOM_BAIXINHO = "jogo"
+LADOS_DO_IMPACTO = ("tipo_do_l2", "tipo_do_r2")
+ESTILO_DO_GATILHO = "estilo_do_gatilho"
+ESTILOS_DO_GATILHO = tuple(PRESETS)
 CONTROLES_DO_CARTAO = (
     (CONTROLE_DA_FORCA, "Força", "A força de tudo o que este controle sente, vezes a Força geral"),
     (CONTROLE_DO_VOLUME, "Volume", "O volume do alto-falante deste controle; não mexe na Força"),
@@ -87,12 +99,26 @@ def com_a_tela(opcoes: dict[str, Any], vendo: bool) -> dict[str, Any]:
     return {**{k: v for k, v in opcoes.items() if k != SENTIDO_DA_TELA}, SENTIDO_DA_TELA: vendo}
 
 
+def gatilho_do_estilo(lado: str, estilo: str) -> str:
+    return f"{lado}_{estilo.lower()}"
+
+
+def gatilhos_do_estilo(opcoes: dict[str, Any], estilo: str) -> dict[str, Any]:
+    return {lado: opcoes.get(gatilho_do_estilo(lado, estilo), opcoes.get(lado))
+            for lado in LADOS_DO_IMPACTO}
+
+
 def migrar(dados: Path) -> bool:
     arquivo = dados / ARQUIVO_DAS_OPCOES
     valores = _ler(arquivo)
     novos = {k: v for k, v in valores.items() if k not in (SENTIDO_DA_TELA, PARA_QUEM)}
     if novos.get(AJUSTE) in AJUSTES_DE_ANTES:
         novos[AJUSTE] = AJUSTES_DE_ANTES[novos[AJUSTE]]
+    for lado in LADOS_DO_IMPACTO:
+        antigo = novos.pop(lado, None)
+        if isinstance(antigo, str):
+            for estilo in ESTILOS_DO_GATILHO:
+                novos.setdefault(gatilho_do_estilo(lado, estilo), antigo)
     if novos == valores:
         return False
     _gravar(dados, ARQUIVO_DAS_OPCOES, novos)
@@ -102,6 +128,23 @@ def migrar(dados: Path) -> bool:
 def sempre_o_universal(opcoes: dict[str, Any]) -> bool:
     valor = opcoes.get(AJUSTE)
     return isinstance(valor, str) and AJUSTES_DE_ANTES.get(valor, valor) == SEMPRE_O_UNIVERSAL
+
+
+def sua_receita(opcoes: dict[str, Any]) -> bool:
+    return opcoes.get(AJUSTE) == SUA_RECEITA
+
+
+def nome_da_importada(opcoes: dict[str, Any]) -> str:
+    valor = opcoes.get(RECEITA_IMPORTADA)
+    if not isinstance(valor, str):
+        return ""
+    return valor.removesuffix(".json").strip()
+
+
+def arquivo_da_importada(pasta_da_pessoa: Path | None) -> Path | None:
+    if pasta_da_pessoa is None:
+        return None
+    return pasta_da_pessoa / f"{RECEITA_IMPORTADA}{SUFIXO_DO_IMPORTADO}"
 
 
 def ligado(opcoes: dict[str, Any], ident: str, padrao: bool = True) -> bool:
@@ -190,10 +233,10 @@ def nome_na_janela(controle: dict[str, Any], posicao: int) -> str:
     return nome[:TETO_DO_NOME_NA_JANELA - len(sufixo)].rstrip() + sufixo
 
 
-def controles_calados(dados: Path | None) -> frozenset[str]:
+def controles_calados(dados: Path | None, chave: str = "calados") -> frozenset[str]:
     if dados is None:
         return frozenset()
-    calados = _ler(dados / ARQUIVO_DOS_CONTROLES).get("calados")
+    calados = _ler(dados / ARQUIVO_DOS_CONTROLES).get(chave)
     return frozenset(c for c in calados if isinstance(c, str) and ID_DO_CONTROLE.fullmatch(c)
                      ) if isinstance(calados, list) else frozenset()
 
@@ -227,11 +270,14 @@ def ajustar_o_nivel(niveis: dict[str, dict[str, int]], controle: str, ident: str
     return novos
 
 
-def controles_do_cartao(niveis: dict[str, dict[str, int]], ident: str) -> list[dict[str, Any]]:
-    return [{"id": controle, "tipo": "escolha", "rotulo": rotulo, "dica": dica,
-             "valor": str(nivel(niveis, controle, ident)),
-             "opcoes": [{"id": str(n), "rotulo": f"{n}%"} for n in NIVEIS_DO_CONTROLE]}
-            for controle, rotulo, dica in CONTROLES_DO_CARTAO]
+def controles_do_cartao(niveis: dict[str, dict[str, int]], ident: str,
+                        impacto: bool = True) -> list[dict[str, Any]]:
+    return [*({"id": controle, "tipo": "escolha", "rotulo": rotulo, "dica": dica,
+               "valor": str(nivel(niveis, controle, ident)),
+               "opcoes": [{"id": str(n), "rotulo": f"{n}%"} for n in NIVEIS_DO_CONTROLE]}
+              for controle, rotulo, dica in CONTROLES_DO_CARTAO),
+            {"id": CONTROLE_DO_IMPACTO, "tipo": "chave", "rotulo": ROTULO_DO_IMPACTO,
+             "dica": DICA_DO_IMPACTO, "valor": impacto}]
 
 
 def sentir(calados: frozenset[str], ident: str, sente: bool) -> frozenset[str]:
@@ -241,8 +287,11 @@ def sentir(calados: frozenset[str], ident: str, sente: bool) -> frozenset[str]:
 
 
 def guardar_os_controles(dados: Path, calados: frozenset[str],
-                         niveis: dict[str, dict[str, int]] | None = None) -> None:
+                         niveis: dict[str, dict[str, int]] | None = None,
+                         sem_impacto: frozenset[str] = frozenset()) -> None:
     valores: dict[str, Any] = {"calados": sorted(calados)}
+    if sem_impacto:
+        valores[SEM_IMPACTO] = sorted(sem_impacto)
     for controle, por_controle in sorted((niveis or {}).items()):
         if por_controle:
             valores[controle] = dict(sorted(por_controle.items()))

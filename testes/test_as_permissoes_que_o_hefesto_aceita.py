@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from apoio import RAIZ, UM, EscritasDeMentira, PortaDeMentira, ate
+from apoio import RAIZ, UM, EscritasDeMentira, PortaDeMentira, ate, manifesto_pelo_hefesto
 from test_o_universal import _correr, _universal, microfone, na_mao, som
 
 import servidor
@@ -59,7 +59,7 @@ def test_todo_canal_que_a_receita_escreve_esta_no_manifesto() -> None:
 
 def test_o_manifesto_passa_pelo_validador_do_hefesto_com_cada_permissao_conhecida() -> None:
     do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
-    manifesto = do_hefesto.ler_manifesto(RAIZ)
+    manifesto = manifesto_pelo_hefesto(do_hefesto)
     assert all(do_hefesto.permissao_valida(p) for p in manifesto.permissoes)
     for topico in servidor.TOPICOS_DA_PORTA:
         assert topico in do_hefesto.TOPICOS_DE_LEITURA

@@ -15,9 +15,12 @@ import pytest
 from apoio import RAIZ, UM, PortaDeMentira, ate
 
 import comunidade
+import opcoes as ajustes
 import servidor
 from receita.biblioteca import Biblioteca
 from receita.formato import ler_receita
+
+pytestmark = pytest.mark.usefixtures("busca_aberta")
 
 JOGO = "steam_app_900000001"
 OUTRO = "steam_app_900000002"
@@ -198,20 +201,23 @@ def test_a_receita_recusada_nao_vale_e_o_diario_diz_a_linha(
 def test_toda_entrada_das_receitas_da_extensao_e_uma_opcao_da_janela() -> None:
     manifesto = json.loads((RAIZ / "hefesto-mod.json").read_text(encoding="utf-8"))
     opcoes = {o["id"]: o for o in manifesto["opcoes"]}
-    assert opcoes["receita"]["escolhas"] == ["Automático", "Sempre o universal"]
+    assert opcoes["receita"]["escolhas"] == [
+        "Automático", "Sempre o universal", "Sua receita"]
     assert "linhas" in manifesto["agora"] and "publicar:acessorios.estado" in manifesto[
         "permissoes"]
     arquivos = [RAIZ / "receitas" / "universal.json",
                 *sorted((RAIZ / "receitas" / "estudadas").glob("*.json"))]
     for arquivo in arquivos:
         for ident, entrada in ler_receita(arquivo.read_bytes()).secao("entradas").items():
-            opcao = opcoes.get(ident)
-            assert opcao is not None, f"{arquivo.name}: a entrada {ident} não é opção"
-            assert opcao["tipo"] == entrada["tipo"]
-            assert opcao["padrao"] == entrada["padrao"]
-            if entrada["tipo"] == "deslizante":
-                assert (opcao["minimo"], opcao["maximo"]) == (entrada["minimo"],
-                                                              entrada["maximo"])
+            ids = ([ajustes.gatilho_do_estilo(ident, e) for e in ajustes.ESTILOS_DO_GATILHO]
+                   if ident in ajustes.LADOS_DO_IMPACTO else [ident])
+            for opcao in (opcoes.get(i) for i in ids):
+                assert opcao is not None, f"{arquivo.name}: a entrada {ident} não é opção"
+                assert opcao["tipo"] == entrada["tipo"]
+                assert opcao["padrao"] == entrada["padrao"]
+                if entrada["tipo"] == "deslizante":
+                    assert (opcao["minimo"], opcao["maximo"]) == (entrada["minimo"],
+                                                                  entrada["maximo"])
 
 
 def test_a_saida_nao_espera_a_procura_da_comunidade_na_rede_lenta(

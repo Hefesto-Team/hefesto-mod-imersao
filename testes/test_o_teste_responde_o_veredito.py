@@ -10,7 +10,18 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from apoio import DOIS, QUATRO, RAIZ, TRES, UM, EscritasDeMentira, PortaDeMentira, Recusa, ate
+from apoio import (
+    DOIS,
+    QUATRO,
+    RAIZ,
+    TRES,
+    UM,
+    EscritasDeMentira,
+    PortaDeMentira,
+    Recusa,
+    ate,
+    manifesto_pelo_hefesto,
+)
 from test_o_universal import TIQUE, haptica_do_jogo, rumble
 
 import opcoes as ajustes
@@ -210,7 +221,7 @@ def test_o_manifesto_declara_o_responde_nos_botoes_de_testar() -> None:
     assert not [a for a in manifesto["acoes"]
                 if a["id"] not in ajustes.TESTES and "responde" in a]
     do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
-    lido = do_hefesto.ler_manifesto(RAIZ)
+    lido = manifesto_pelo_hefesto(do_hefesto)
     assert {a.id for a in lido.acoes if getattr(a, "responde", False)} == set(ajustes.TESTES)
 
 

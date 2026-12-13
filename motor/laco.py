@@ -68,6 +68,7 @@ class Ativacao:
     inicio_ms: float
     fim_ms: float | None
     t_do_jogo: float | None = None
+    tipos: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -113,6 +114,7 @@ class Motor:
         self.escala_do_estilo: dict[str, float] = {}
         self.jogadores: dict[str, int] = {}
         self.calados: frozenset[str] = frozenset()
+        self.sem_gatilho: frozenset[str] = frozenset()
         self.niveis: dict[str, tuple[float, float]] = {}
         self.jogo: str | None = None
         self.em_cena = False
@@ -180,6 +182,10 @@ class Motor:
 
     def calar(self, uniqs: set[str] | frozenset[str]) -> None:
         self.calados = frozenset(uniqs)
+        self.acordar()
+
+    def calar_o_gatilho(self, uniqs: set[str] | frozenset[str]) -> None:
+        self.sem_gatilho = frozenset(uniqs)
         self.acordar()
 
     def nivelar(self, niveis: dict[str, tuple[float, float]]) -> None:
@@ -390,12 +396,12 @@ class Motor:
             self.ativas.append(Ativacao(indice, nome, alvos, t_ms,
                                         self._fim(nome, efeito, t_ms, de_borda), t_do_jogo))
 
-    def _tipo(self, efeito: dict[str, Any]) -> str | None:
+    def _tipo(self, efeito: dict[str, Any], tipos: dict[str, Any] | None = None) -> str | None:
         valor = efeito.get("tipo")
         if not isinstance(valor, str) or not valor.startswith("$"):
             return valor if isinstance(valor, str) else None
         entrada = self.receita.secao("entradas").get(valor[1:], {})
-        escolhido = self.opcoes.get(valor[1:])
+        escolhido = (tipos or {}).get(valor[1:], self.opcoes.get(valor[1:]))
         if isinstance(escolhido, str) and escolhido in entrada.get("escolhas", ()):
             return escolhido
         padrao = entrada.get("padrao")
@@ -404,7 +410,8 @@ class Motor:
     def _padrao_do_efeito(self, efeito: dict[str, Any]) -> str:
         return catalogo.padrao_do_tipo(self._tipo(efeito), efeito["padrao"])
 
-    def testar(self, entradas: tuple[str, ...], t_ms: float | None = None) -> list[str]:
+    def testar(self, entradas: tuple[str, ...], t_ms: float | None = None,
+               tipos: dict[str, Any] | None = None) -> list[str]:
         quando = self.agora_ms if t_ms is None else t_ms
         citam = {f"${e}" for e in entradas}
         tocados = []
@@ -417,7 +424,7 @@ class Motor:
                 fim = quando + catalogo.PADROES[
                     catalogo.uma_vez(self._padrao_do_efeito(efeito))].dura_ms
             self.ativas.append(Ativacao(REGRA_DO_TESTE, nome, tuple(sorted(self.jogadores)),
-                                        quando, fim))
+                                        quando, fim, tipos=dict(tipos or {})))
             tocados.append(nome)
         self.acordar()
         return tocados
@@ -533,11 +540,12 @@ class Motor:
             lado = efeito.get("lado", "ambos")
             lados = ["esquerdo", "direito"] if lado == "ambos" else [lado]
         elif canal == "gatilho":
-            if self._tipo(efeito) == catalogo.SOLTO:
+            tipo = self._tipo(efeito, ativa.tipos)
+            if tipo == catalogo.SOLTO:
                 return None
             efeito = catalogo.gatilho_na_escala(efeito, escala)
             forca = catalogo.forca_do_gatilho(efeito)
-            params["trigger"] = (catalogo.trigger_do_tipo(self._tipo(efeito), efeito)
+            params["trigger"] = (catalogo.trigger_do_tipo(tipo, efeito)
                                  or catalogo.para_o_trigger_set(efeito))
             lados = ["esquerdo", "direito"] if efeito["lado"] == "ambos" else [
                 "esquerdo" if efeito["lado"] == "l2" else "direito"]
@@ -589,6 +597,7 @@ class Motor:
     def _sente(self, uniq: str, canal: str) -> bool:
         recusou = self.mira_recusada.get(uniq) if canal == "mira" else None
         return (uniq in self.jogadores and uniq not in self.calados
+                and not (canal == "gatilho" and uniq in self.sem_gatilho)
                 and (recusou is None or self.agora_ms - recusou >= peso_da_mira.TENTA_DE_NOVO_MS))
 
     def clima(self) -> int:
