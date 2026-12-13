@@ -27,7 +27,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: Dependências do Hefesto e dos testes
-        run: python -m pip install pytest pydantic structlog PyYAML platformdirs filelock numpy cryptography ruff==0.16.10 mypy==2.3.1
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libhidapi-hidraw0
+          python -m pip install pydualsense pytest pydantic structlog PyYAML platformdirs filelock numpy cryptography ruff==0.16.10 mypy==2.3.1
       - name: Testes da extensão contra o Hefesto do main
         working-directory: extensao
         env:
