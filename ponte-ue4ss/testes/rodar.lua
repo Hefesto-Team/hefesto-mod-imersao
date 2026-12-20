@@ -319,6 +319,116 @@ prova("a descoberta abre a estrutura e o arranjo do componente e acha a vida que
     igual(select(2, texto:gsub('"tipo":"vida"', "")), 5, "linhas de vida")
 end)
 
+prova("a leitura do arranjo que encolheu não passa do fim nem faz o UE4SS crescer o arranjo", function()
+    local pawn, recursos = heroi_que_apanha()
+    local achar = achador(pawn)
+    local relogio = Dubles.relogio(1000)
+    local descoberta = Descoberta.nova(Dubles.arquivo(), {"hit"}, relogio, false, {})
+    descoberta:passo(achar)
+    table.remove(recursos.Cargas.itens)
+    relogio.agora = 1300
+    descoberta:passo(achar)
+    igual(Leitura.valor(recursos, {"Cargas", 1, "Atual"}), nil, "item que saiu")
+    igual(Descoberta.ler(recursos, {"Cargas", 2, "Atual"}), nil, "item que nunca houve")
+    igual(recursos.Cargas.crescimentos, 0, "itens zerados postos no arranjo do jogo")
+    igual(recursos.Cargas:GetArrayNum(), 0, "tamanho do arranjo do jogo")
+end)
+
+local function heroi_simples(campos, componentes)
+    local props, valores = {}, {}
+    for i, campo in ipairs(campos) do
+        props[#props + 1] = Dubles.propriedade(campo[1], campo[2], 0x700 + 8 * i)
+        valores[campo[1]] = campo[3]
+    end
+    for i, comp in ipairs(componentes or {}) do
+        props[#props + 1] = Dubles.propriedade(comp[1], "ObjectProperty", 0x600 + 8 * i)
+        valores[comp[1]] = comp[2]
+    end
+    return Dubles.objeto(0x1000, Dubles.classe("Class /Script/Jogo.Heroi", props), valores)
+end
+
+local function descobrindo(pawn, opcoes)
+    local achar = achador(pawn)
+    local arquivo = Dubles.arquivo()
+    local relogio = Dubles.relogio(1000)
+    local descoberta = Descoberta.nova(arquivo, {"hit"}, relogio, false, opcoes or {})
+    return function(agora)
+        relogio.agora = agora
+        return descoberta:passo(achar)
+    end, arquivo
+end
+
+prova("quem dá o golpe não é sinal de dano", function()
+    local golpes = Dubles.objeto(0x5000, Dubles.classe("Class /Script/Jogo.DamageDealer", {
+        Dubles.propriedade("Golpes", "IntProperty", 0x40),
+    }), {Golpes = 0}, {tipos = {["/Script/Engine.ActorComponent"] = true}})
+    local pawn = heroi_simples({{"Vida", "FloatProperty", 100.0}}, {{"DamageDealer", golpes}})
+    local volta, arquivo = descobrindo(pawn)
+    volta(1000)
+    golpes.Golpes = 1
+    pawn.Vida = 90.0
+    volta(1300)
+    assert(not arquivo.conteudo:find('"tipo":"vida"', 1, true), arquivo.conteudo)
+end)
+
+prova("o campo que também cai sem dano não encerra a descoberta", function()
+    local pawn = heroi_simples({{"LastHit", "BoolProperty", false}, {"Folego", "FloatProperty", 100.0}})
+    local volta, arquivo = descobrindo(pawn)
+    volta(1000)
+    pawn.Folego = 90.0
+    volta(1300)
+    volta(4000)
+    for i, agora in ipairs({4300, 7000, 10000}) do
+        pawn.LastHit = i % 2 == 1
+        pawn.Folego = pawn.Folego - 10
+        igual(volta(agora), true, "segue em " .. agora)
+    end
+    igual(select(2, arquivo.conteudo:gsub('"tipo":"vida"', "")), 3, "linhas de vida")
+    assert(arquivo.conteudo:find('"sem_dano":1,"sinal":"pawn:LastHit","t":10000,"tipo":"vida"', 1, true),
+           arquivo.conteudo)
+end)
+
+prova("o dano que segue mexendo dentro da janela é um evento só", function()
+    local pawn = heroi_simples({{"LastHit", "BoolProperty", false}, {"Vida", "FloatProperty", 100.0}})
+    local volta, arquivo = descobrindo(pawn)
+    volta(1000)
+    for i, agora in ipairs({1300, 1600, 1900, 2200}) do
+        pawn.LastHit = i % 2 == 1
+        pawn.Vida = pawn.Vida - 5
+        igual(volta(agora), true, "segue em " .. agora)
+    end
+    igual(select(2, arquivo.conteudo:gsub('"tipo":"vida"', "")), 1, "linhas de vida")
+end)
+
+prova("a rodada nova espera o intervalo depois da anterior", function()
+    local pawn = heroi_simples({{"HitConta", "IntProperty", 0}})
+    local volta, arquivo = descobrindo(pawn, {intervalo_ms = 250})
+    volta(1000)
+    pawn.HitConta = 1
+    volta(1100)
+    assert(not arquivo.conteudo:find('"tipo":"mudou"', 1, true), "leu antes do intervalo")
+    volta(1250)
+    assert(arquivo.conteudo:find('{"campo":"HitConta","dono":"pawn","t":1250,"tipo":"mudou","valor":1}',
+                                 1, true), arquivo.conteudo)
+end)
+
+prova("a ponte com campos na receita procura o controle uma vez em 100 voltas", function()
+    package.loaded["jogos.4344"] = {campos = {{sinal = "arco", caminho = {"BowCharge"}}}, ganchos = {}}
+    package.loaded["config"] = {periodo_ms = 33, reenganchar_a_cada = 60, descoberta = false,
+                                procurar_de_novo_ms = 1000, renovar_ms = 5000, todos = false,
+                                padroes = {}, descoberta_opcoes = {}}
+    package.loaded["main"] = nil
+    local Ponte = require("main")
+    local achar = achador(personagem_do_kena())
+    local chamadas = 0
+    local passo = Ponte.montar({getenv = function(nome) return ({SteamAppId = "4344"})[nome] end,
+                                relogio = Dubles.relogio(0), abrir = Dubles.abridor(),
+                                achar = function(nome) chamadas = chamadas + 1 return achar(nome) end,
+                                registrar = function() end})
+    for _ = 1, 100 do passo() end
+    igual(chamadas, 1, "FindFirstOf com campos")
+end)
+
 prova("o laço normal procura o controle uma vez e só o procura de novo quando ele morre", function()
     local pawn = personagem_do_kena()
     local achar, controle = achador(pawn)

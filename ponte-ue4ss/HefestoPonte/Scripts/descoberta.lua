@@ -144,17 +144,14 @@ local function enesimo(mapa, passo)
     return desembrulhar(achado)
 end
 
-local function indexar(atual, passo)
-    return atual[passo]
-end
-
 local function seguir(raiz, passos)
     local atual = raiz
     for _, passo in ipairs(passos) do
         if not Leitura.vivo(atual) then
             return nil
         end
-        local ok, proximo = pcall(type(passo) == "table" and enesimo or indexar, atual, passo)
+        local ok, proximo = pcall(type(passo) == "table" and enesimo or Leitura.indice, atual,
+                                  passo)
         if not ok then
             return nil
         end

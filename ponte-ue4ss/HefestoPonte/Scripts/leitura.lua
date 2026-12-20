@@ -14,6 +14,16 @@ local function vivo(objeto)
 end
 Leitura.vivo = vivo
 
+function Leitura.indice(atual, passo)
+    if type(passo) == "number" then
+        local ok, n = pcall(function() return atual:GetArrayNum() end)
+        if not ok or type(n) ~= "number" or passo < 1 or passo > n or passo % 1 ~= 0 then
+            error("fora do arranjo: " .. tostring(passo), 0)
+        end
+    end
+    return atual[passo]
+end
+
 function Leitura.personagem(achar)
     local ok, controle = pcall(achar, "PlayerController")
     if not ok or not vivo(controle) then
@@ -53,7 +63,7 @@ function Leitura.valor(objeto, caminho)
         if not vivo(atual) then
             return nil
         end
-        local ok, proximo = pcall(function() return atual[nome] end)
+        local ok, proximo = pcall(Leitura.indice, atual, nome)
         if not ok then
             return nil
         end

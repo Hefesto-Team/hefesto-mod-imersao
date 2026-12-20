@@ -409,6 +409,7 @@ def test_o_ue4ss_entra_leve_sem_console_sem_ganchos_a_toa_e_so_com_a_ponte(
     (tmp_path / "mapa.lua").write_text(mapa, encoding="utf-8")
     logic = tmp_path / "LogicMods"
     logic.mkdir()
+    (logic / "leia-me.txt").write_text("sem pak\n", encoding="utf-8")
     if pak:
         (logic / "Algum_P.pak").write_bytes(b"pak")
     carga = tmp_path / "carga"

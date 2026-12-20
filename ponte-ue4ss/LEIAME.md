@@ -54,6 +54,8 @@ escudo, apare um golpe. A ponte anota em
 A descoberta trabalha em fatias de 1 ms por volta do jogo e começa uma rodada a cada 250 ms. O campo
 de uma estrutura entra no caçador como `comp:<Componente>:<Estrutura>.<Campo>`; o de um arranjo ou de
 um mapa mora atrás de um ponteiro, e o caçador o recusa: leia-o pela ponte (degrau B2).
+No UE4SS v3.0.1, ler `arranjo[i]` além do fim acrescenta itens zerados ao arranjo do jogo; a ponte
+confere o `GetArrayNum` antes de todo índice e nunca lê fora dele.
 
 ## Degrau B1: só memória
 

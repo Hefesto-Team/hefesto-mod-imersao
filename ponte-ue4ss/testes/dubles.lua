@@ -62,10 +62,22 @@ function Dubles.estrutura(campos)
 end
 
 function Dubles.arranjo(itens)
-    local arranjo = itens or {}
+    local guardados = itens or {}
+    local arranjo = {itens = guardados, crescimentos = 0}
     arranjo.IsValid = function() return true end
-    arranjo.GetArrayNum = function(self) return #self end
-    return arranjo
+    arranjo.GetArrayNum = function() return #guardados end
+    return setmetatable(arranjo, {__index = function(self, indice)
+        if type(indice) ~= "number" then
+            return nil
+        end
+        local n = #guardados
+        if indice - 1 > n or n == 0 then
+            local mais = (indice == 1 or n == 0) and 1 or indice - 1 - n
+            for _ = 1, mais do guardados[#guardados + 1] = 0 end
+            self.crescimentos = self.crescimentos + mais
+        end
+        return guardados[indice]
+    end})
 end
 
 function Dubles.relogio_que_anda(inicio, passo)
