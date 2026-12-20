@@ -187,6 +187,16 @@ Em `receitas/estudadas/`, uma por jogo, valem quando o jogo abre e quem joga nã
   estalo do disparo ao soltar; o L2 ao mirar nasce Solto. O golpe pesado fora da mira pede o impacto
   no R2, e o coração, o susto, o lado pelo som e a barra vermelha seguem os do Dungeons. Sem memória.
 
+## A ponte UE4SS
+
+Em `ponte-ue4ss/` mora o HefestoPonte, um mod Lua do UE4SS que lê o personagem do jogo e escreve a
+caixa postal HP1 no `%TEMP%` do prefixo do Proton; o leitor do estado do Hefesto a lê e entrega os
+valores no `jogo.memoria`, para a receita que declara `"ponte": {"valor": "<nome>"}`. O manifesto
+declara o `carregador` `ue4ss`: com a «Memória neste jogo» ligada, o jogo abre com
+`WINEDLLOVERRIDES=dwmapi=n,b`. O `instalar-ponte.sh` põe e tira o UE4SS v3.0.1 (pelo sha256) e o mod
+na pasta do jogo, e o modo descoberta mais o `cacar_cadeias.py` montam as linhas de memória sem a
+ponte. O passo a passo está em [`ponte-ue4ss/LEIAME.md`](ponte-ue4ss/LEIAME.md).
+
 ## As receitas da comunidade
 
 **Desligada nesta versão.** O repositório `hefesto-receitas-imersao` ainda não existe, e desde a

@@ -44,6 +44,7 @@
     "publicar:acessorios.estado",
     "rede:nenhuma"
   ],
+  "carregador": "ue4ss",
   "opcoes": [
     {
       "id": "receita",

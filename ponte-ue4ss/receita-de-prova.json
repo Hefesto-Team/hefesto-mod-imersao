@@ -1,0 +1,18 @@
+{
+  "formato": 1,
+  "motor": ">=1,<2",
+  "jogo": {"chave": "steam_app_1954200", "leitura_de_memoria": "pede"},
+  "permissoes": ["ler:jogo.memoria"],
+  "sentidos": {
+    "ponte_viva": {"de": "jogo.memoria", "especie": "nivel", "ponte": {"valor": "ponte_viva"}}
+  },
+  "estados": {
+    "viva": {"quando": "ponte_viva > 0.5", "minimo_ms": 1000}
+  },
+  "efeitos": {
+    "verde": {"canal": "luz", "cor": "#00ff66", "brilho": 1.0, "dura_ms": 1500}
+  },
+  "regras": [
+    {"quando": "viva", "entao": "verde", "para": "todos"}
+  ]
+}
