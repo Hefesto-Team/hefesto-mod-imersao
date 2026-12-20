@@ -1,0 +1,717 @@
+{
+  "id": "imersao",
+  "nome": "Modo imersão",
+  "versao": "0.5.6",
+  "api": ">=2,<3",
+  "licenca": "GPL-3.0-or-later",
+  "descricao": "O jogo chega ao controle como no console: o ajuste de cada jogo lê o que acontece na cena e responde com a vibração, os gatilhos e a luz. Sem ajuste próprio, vale o universal.",
+  "tipos": [
+    "processo"
+  ],
+  "processo": {
+    "executar": [
+      "python3",
+      "-I",
+      "servidor.py"
+    ]
+  },
+  "permissoes": [
+    "ler:conexao",
+    "ler:perfil.jogo",
+    "ler:jogo.vibracao",
+    "ler:jogo.gatilho",
+    "ler:jogo.haptica",
+    "ler:entradas",
+    "ler:botoes",
+    "ler:movimento",
+    "ler:jogo.som",
+    "ler:microfone.nivel",
+    "ler:jogo.tela",
+    "ler:jogo.identidade",
+    "ler:jogo.memoria",
+    "ler:jogo.estilo",
+    "escrever:luz",
+    "escrever:vibracao",
+    "escrever:gatilho",
+    "escrever:haptica",
+    "escrever:som",
+    "escrever:leds",
+    "escrever:mira",
+    "escrever:corpo",
+    "publicar:acessorios.estado",
+    "rede:internet"
+  ],
+  "opcoes": [
+    {
+      "id": "receita",
+      "rotulo": "Ajuste",
+      "tipo": "escolha",
+      "escolhas": [
+        "Automático",
+        "Sempre o universal"
+      ],
+      "padrao": "Automático",
+      "grupo": "Sentir",
+      "dica": "Automático: o ajuste próprio do jogo aberto, ou o universal quando ele não tem",
+      "cartao": "Este jogo"
+    },
+    {
+      "id": "estilo",
+      "rotulo": "Estilo",
+      "tipo": "escolha",
+      "escolhas": [
+        "Pelo jogo",
+        "Terror",
+        "Tiro",
+        "Corrida",
+        "Luta",
+        "Aventura",
+        "Ritmo",
+        "Geral"
+      ],
+      "padrao": "Pelo jogo",
+      "grupo": "Sentir",
+      "dica": "Pelo jogo, o universal toca o que combina com o estilo do jogo aberto",
+      "cartao": "Este jogo"
+    },
+    {
+      "id": "forca_geral",
+      "rotulo": "Intensidade",
+      "tipo": "deslizante",
+      "minimo": 0,
+      "maximo": 100,
+      "passo": 5,
+      "padrao": 100,
+      "unidade": "%",
+      "grupo": "Sentir",
+      "dica": "Tudo o que a extensão escreve no controle; em 0, nada",
+      "zero": "Nada",
+      "cartao": "Este jogo"
+    },
+    {
+      "id": "memoria",
+      "rotulo": "Memória neste jogo",
+      "tipo": "memoria",
+      "grupo": "Sentir",
+      "dica": "O ajuste que pede lê da memória do jogo os valores que usa; vale ao abrir o jogo de novo",
+      "cartao": "O que ele escuta"
+    },
+    {
+      "id": "sentido_som",
+      "rotulo": "Som do jogo",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Sentir",
+      "dica": "Os estalos do som do jogo, com o lado, sem receber o áudio",
+      "canal": "som",
+      "cartao": "O que ele escuta"
+    },
+    {
+      "id": "sentido_vibracao",
+      "rotulo": "Vibração do jogo",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Sentir",
+      "dica": "O batimento, a rajada e o dano que o jogo pede à vibração",
+      "canal": "vibracao",
+      "cartao": "O que ele escuta"
+    },
+    {
+      "id": "sentido_microfone",
+      "rotulo": "Microfone",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Sentir",
+      "dica": "Só o nível do microfone do controle, nunca a voz",
+      "canal": "microfone",
+      "cartao": "O que ele escuta"
+    },
+    {
+      "id": "sentido_parado",
+      "rotulo": "Controle parado",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Sentir",
+      "dica": "O controle imóvel na mão soma ao clima tenso",
+      "canal": "mira",
+      "cartao": "O que ele escuta"
+    },
+    {
+      "id": "sentido_golpe",
+      "rotulo": "Golpe no gatilho",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Sentir",
+      "dica": "O gatilho apertado no instante do pulso do jogo",
+      "canal": "gatilho",
+      "cartao": "O que ele escuta"
+    },
+    {
+      "id": "canal_haptica",
+      "rotulo": "Vibração fina",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Sentir",
+      "dica": "O Som no corpo, o coração, o alívio e o susto no tato",
+      "canal": "haptica",
+      "cartao": "O que o controle sente"
+    },
+    {
+      "id": "canal_motor",
+      "rotulo": "Motores",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Sentir",
+      "dica": "Os Gatilhos que vibram e o golpe com lado",
+      "canal": "vibracao",
+      "cartao": "O que o controle sente"
+    },
+    {
+      "id": "canal_gatilho",
+      "rotulo": "Gatilhos",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Sentir",
+      "dica": "O impacto nos gatilhos",
+      "canal": "gatilho",
+      "cartao": "O que o controle sente"
+    },
+    {
+      "id": "canal_luz",
+      "rotulo": "Barra de luz",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Sentir",
+      "dica": "A luz do dano",
+      "canal": "luz",
+      "cartao": "O que o controle sente"
+    },
+    {
+      "id": "canal_leds",
+      "rotulo": "Luzes de jogador",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Sentir",
+      "dica": "O lado na luz",
+      "canal": "leds",
+      "cartao": "O que o controle sente"
+    },
+    {
+      "id": "canal_som",
+      "rotulo": "Alto-falante",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Sentir",
+      "dica": "O susto no alto-falante",
+      "canal": "som",
+      "cartao": "O que o controle sente"
+    },
+    {
+      "id": "som_no_corpo",
+      "rotulo": "Som no corpo",
+      "tipo": "deslizante",
+      "minimo": 0,
+      "maximo": 100,
+      "passo": 5,
+      "padrao": 70,
+      "unidade": "%",
+      "grupo": "Efeitos",
+      "zero": "Desligado",
+      "aparece_com": {
+        "@presente": "som_no_corpo"
+      },
+      "dica": "O grave do som do jogo na vibração fina, junto com a TV, em todo estilo",
+      "cartao": "Som no corpo",
+      "canal": "haptica"
+    },
+    {
+      "id": "gatilhos_que_vibram",
+      "rotulo": "Gatilhos que vibram",
+      "tipo": "deslizante",
+      "minimo": 0,
+      "maximo": 100,
+      "passo": 5,
+      "padrao": 70,
+      "unidade": "%",
+      "grupo": "Efeitos",
+      "zero": "Desligado",
+      "aparece_com": {
+        "@presente": "gatilhos_que_vibram"
+      },
+      "dica": "Apertar o L2 vibra o motor esquerdo, e o R2 o direito, em todo estilo",
+      "cartao": "Gatilhos que vibram",
+      "canal": "vibracao"
+    },
+    {
+      "id": "tipo_dos_gatilhos",
+      "rotulo": "Tipo",
+      "tipo": "escolha",
+      "escolhas": [
+        "Tranco",
+        "Batida",
+        "Onda",
+        "Coice",
+        "Pancada do lado",
+        "Ressoar",
+        "Ricochete"
+      ],
+      "padrao": "Tranco",
+      "grupo": "Efeitos",
+      "dica": "A vibração do motor ao apertar o gatilho; o Coice toca ao soltar",
+      "aparece_com": {
+        "@presente": "gatilhos_que_vibram"
+      },
+      "cartao": "Gatilhos que vibram"
+    },
+    {
+      "id": "coracao",
+      "rotulo": "Coração",
+      "tipo": "deslizante",
+      "minimo": 0,
+      "maximo": 100,
+      "passo": 5,
+      "padrao": 100,
+      "unidade": "%",
+      "grupo": "Efeitos",
+      "zero": "Desligado",
+      "aparece_com": {
+        "@presente": "coracao"
+      },
+      "dica": "O batimento na vibração fina quando a cena fica tensa",
+      "cartao": "Coração",
+      "canal": "haptica",
+      "marca": "Terror"
+    },
+    {
+      "id": "alivio",
+      "rotulo": "Alívio",
+      "tipo": "deslizante",
+      "minimo": 0,
+      "maximo": 100,
+      "passo": 5,
+      "padrao": 100,
+      "unidade": "%",
+      "grupo": "Efeitos",
+      "zero": "Desligado",
+      "aparece_com": {
+        "@presente": "alivio"
+      },
+      "dica": "O batimento lento quando a tensão passa",
+      "cartao": "Alívio",
+      "canal": "haptica",
+      "marca": "Terror"
+    },
+    {
+      "id": "golpe_com_lado",
+      "rotulo": "Golpe com lado",
+      "tipo": "deslizante",
+      "minimo": 0,
+      "maximo": 100,
+      "passo": 5,
+      "padrao": 70,
+      "unidade": "%",
+      "grupo": "Efeitos",
+      "zero": "Desligado",
+      "aparece_com": {
+        "@presente": "golpe_com_lado"
+      },
+      "dica": "O motor do lado do estalo forte",
+      "cartao": "Golpe com lado",
+      "canal": "haptica"
+    },
+    {
+      "id": "lado_na_luz",
+      "rotulo": "Lado na luz",
+      "tipo": "ligado",
+      "padrao": false,
+      "grupo": "Efeitos",
+      "aparece_com": {
+        "@presente": "lado_na_luz"
+      },
+      "dica": "As luzes de jogador acendem do lado do golpe por um instante",
+      "cartao": "Lado na luz",
+      "canal": "leds"
+    },
+    {
+      "id": "luz_do_dano",
+      "rotulo": "Luz do dano",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Efeitos",
+      "aparece_com": {
+        "@presente": "luz_do_dano"
+      },
+      "dica": "A barra de luz fica vermelha no dano",
+      "cartao": "Luz do dano",
+      "canal": "luz"
+    },
+    {
+      "id": "cor_do_dano",
+      "rotulo": "Cor",
+      "tipo": "cor",
+      "padrao": "#ff0000",
+      "grupo": "Efeitos",
+      "aparece_com": {
+        "luz_do_dano": true,
+        "@presente": "cor_do_dano"
+      },
+      "dica": "A cor da barra de luz no dano",
+      "cartao": "Luz do dano"
+    },
+    {
+      "id": "impacto_nos_gatilhos",
+      "rotulo": "Impacto nos gatilhos",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Efeitos",
+      "aparece_com": {
+        "@presente": "impacto_nos_gatilhos"
+      },
+      "dica": "O gatilho treme no golpe dado com ele",
+      "cartao": "Impacto nos gatilhos",
+      "canal": "gatilho"
+    },
+    {
+      "id": "clima",
+      "rotulo": "Clima tenso",
+      "tipo": "deslizante",
+      "minimo": 10,
+      "maximo": 90,
+      "passo": 5,
+      "padrao": 35,
+      "unidade": "%",
+      "grupo": "Efeitos",
+      "aparece_com": {
+        "@presente": "clima"
+      },
+      "dica": "Quanto menor, mais cedo a cena fica tensa e o coração bate",
+      "cartao": "Clima tenso",
+      "marca": "Terror"
+    },
+    {
+      "id": "peso_da_mira",
+      "rotulo": "Peso da mira",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Efeitos",
+      "aparece_com": {
+        "@presente": "canal.mira"
+      },
+      "dica": "O perigo deixa a mira do giroscópio mais pesada por instantes",
+      "cartao": "Peso da mira",
+      "canal": "mira",
+      "marca": "Terror"
+    },
+    {
+      "id": "susto_no_alto_falante",
+      "rotulo": "Alto-falante",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Efeitos",
+      "aparece_com": {
+        "@presente": "susto_no_alto_falante"
+      },
+      "dica": "O estalo do jogo no alto-falante, no susto com a cena tensa",
+      "cartao": "Susto",
+      "canal": "som",
+      "marca": "Terror"
+    },
+    {
+      "id": "susto_no_tato",
+      "rotulo": "Tato",
+      "tipo": "ligado",
+      "padrao": true,
+      "grupo": "Efeitos",
+      "aparece_com": {
+        "@presente": "susto_no_tato"
+      },
+      "dica": "Um tranco na vibração fina, no susto com a cena tensa",
+      "cartao": "Susto",
+      "canal": "haptica"
+    },
+    {
+      "id": "intervalo_do_susto",
+      "rotulo": "Intervalo",
+      "tipo": "deslizante",
+      "minimo": 1,
+      "maximo": 30,
+      "passo": 1,
+      "padrao": 5,
+      "unidade": "s",
+      "grupo": "Efeitos",
+      "aparece_com": {
+        "@presente": "intervalo_do_susto"
+      },
+      "dica": "O tempo mínimo entre um susto e o próximo",
+      "cartao": "Susto"
+    },
+    {
+      "id": "duracao_do_susto",
+      "rotulo": "Duração",
+      "tipo": "deslizante",
+      "minimo": 100,
+      "maximo": 1500,
+      "passo": 50,
+      "padrao": 300,
+      "unidade": "ms",
+      "grupo": "Efeitos",
+      "aparece_com": {
+        "@presente": "duracao_do_susto"
+      },
+      "dica": "Quanto dura o pico do susto, no tato e no alto-falante",
+      "cartao": "Susto"
+    },
+    {
+      "id": "volume_do_susto",
+      "rotulo": "Volume",
+      "tipo": "deslizante",
+      "minimo": 0,
+      "maximo": 100,
+      "passo": 5,
+      "padrao": 100,
+      "unidade": "%",
+      "grupo": "Efeitos",
+      "zero": "Mudo",
+      "aparece_com": {
+        "@presente": "volume_do_susto"
+      },
+      "dica": "O volume do estalo do susto no alto-falante do controle",
+      "cartao": "Susto"
+    },
+    {
+      "id": "forca_do_susto",
+      "rotulo": "Força",
+      "tipo": "deslizante",
+      "minimo": 0,
+      "maximo": 100,
+      "passo": 5,
+      "padrao": 100,
+      "unidade": "%",
+      "grupo": "Efeitos",
+      "zero": "Nada",
+      "aparece_com": {
+        "@presente": "forca_do_susto"
+      },
+      "dica": "A força do tranco do susto na vibração fina",
+      "cartao": "Susto"
+    },
+    {
+      "id": "tipo_do_coracao",
+      "rotulo": "Tipo",
+      "tipo": "escolha",
+      "escolhas": [
+        "Batida",
+        "Pancada",
+        "Pulso",
+        "Tremor",
+        "Estalo",
+        "Onda"
+      ],
+      "padrao": "Batida",
+      "grupo": "Efeitos",
+      "dica": "A forma de cada batida do coração no tato",
+      "aparece_com": {
+        "@presente": "tipo_do_coracao"
+      },
+      "cartao": "Coração"
+    },
+    {
+      "id": "tipo_do_alivio",
+      "rotulo": "Tipo",
+      "tipo": "escolha",
+      "escolhas": [
+        "Batida",
+        "Pancada",
+        "Pulso",
+        "Tremor",
+        "Estalo",
+        "Onda"
+      ],
+      "padrao": "Batida",
+      "grupo": "Efeitos",
+      "dica": "A forma do alívio, a batida calma depois do perigo",
+      "aparece_com": {
+        "@presente": "tipo_do_alivio"
+      },
+      "cartao": "Alívio"
+    },
+    {
+      "id": "tipo_do_golpe",
+      "rotulo": "Tipo",
+      "tipo": "escolha",
+      "escolhas": [
+        "Contínuo",
+        "Batida",
+        "Pancada",
+        "Pulso",
+        "Tremor",
+        "Estalo",
+        "Onda"
+      ],
+      "padrao": "Contínuo",
+      "grupo": "Efeitos",
+      "dica": "A forma do golpe nos motores; Contínuo é o golpe inteiro, sem forma",
+      "aparece_com": {
+        "@presente": "tipo_do_golpe"
+      },
+      "cartao": "Golpe com lado"
+    },
+    {
+      "id": "tipo_do_susto",
+      "rotulo": "Tipo",
+      "tipo": "escolha",
+      "escolhas": [
+        "Batida",
+        "Pancada",
+        "Pulso",
+        "Tremor",
+        "Estalo",
+        "Onda"
+      ],
+      "padrao": "Pancada",
+      "grupo": "Efeitos",
+      "dica": "A forma do susto no tato, na duração do susto",
+      "aparece_com": {
+        "@presente": "tipo_do_susto"
+      },
+      "cartao": "Susto"
+    },
+    {
+      "id": "tipo_do_l2",
+      "rotulo": "L2",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição"
+      ],
+      "padrao": "Vibração",
+      "grupo": "Efeitos",
+      "dica": "O efeito do impacto no L2, da lista da aba Gatilhos",
+      "aparece_com": {
+        "@presente": "tipo_do_l2"
+      },
+      "cartao": "Impacto nos gatilhos"
+    },
+    {
+      "id": "tipo_do_r2",
+      "rotulo": "R2",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição"
+      ],
+      "padrao": "Vibração",
+      "grupo": "Efeitos",
+      "dica": "O efeito do impacto no R2, da lista da aba Gatilhos",
+      "aparece_com": {
+        "@presente": "tipo_do_r2"
+      },
+      "cartao": "Impacto nos gatilhos"
+    }
+  ],
+  "agora": [
+    "controle",
+    "linhas"
+  ],
+  "modos_de_aba": [
+    {
+      "id": "imersao",
+      "rotulo": "Modo imersão",
+      "dica": "A receita do jogo comanda a vibração, os gatilhos e a luz",
+      "abas": [
+        "02",
+        "03",
+        "04",
+        "05",
+        "10"
+      ]
+    }
+  ],
+  "abas": [
+    "Sentir",
+    "Efeitos",
+    "Controles"
+  ],
+  "acoes": [
+    {
+      "id": "ver_a_tela",
+      "rotulo": "Ver a tela",
+      "grupo": "Sentir",
+      "icone": "ligar",
+      "cartao": "O que ele escuta"
+    },
+    {
+      "id": "parar_de_ver",
+      "rotulo": "Parar de ver",
+      "grupo": "Sentir",
+      "cartao": "O que ele escuta"
+    },
+    {
+      "id": "testar_coracao",
+      "rotulo": "Testar",
+      "grupo": "Efeitos",
+      "icone": "testar",
+      "responde": true,
+      "cartao": "Coração"
+    },
+    {
+      "id": "testar_alivio",
+      "rotulo": "Testar",
+      "grupo": "Efeitos",
+      "icone": "testar",
+      "responde": true,
+      "cartao": "Alívio"
+    },
+    {
+      "id": "testar_golpe",
+      "rotulo": "Testar",
+      "grupo": "Efeitos",
+      "icone": "testar",
+      "responde": true,
+      "cartao": "Golpe com lado"
+    },
+    {
+      "id": "testar_susto",
+      "rotulo": "Testar",
+      "grupo": "Efeitos",
+      "icone": "testar",
+      "responde": true,
+      "cartao": "Susto"
+    },
+    {
+      "id": "testar_gatilhos",
+      "rotulo": "Testar",
+      "grupo": "Efeitos",
+      "icone": "testar",
+      "responde": true,
+      "cartao": "Impacto nos gatilhos"
+    }
+  ],
+  "aparelhos_acoes": {
+    "grupo": "Controles",
+    "acoes": [
+      {
+        "id": "ligar",
+        "rotulo": "Sente os efeitos",
+        "icone": "ligar"
+      }
+    ]
+  },
+  "aparelhos_controles": {
+    "grupo": "Controles"
+  }
+}
