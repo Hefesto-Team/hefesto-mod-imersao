@@ -2,6 +2,8 @@
 
 ## Próxima
 
+- O Kena: Bridge of Spirits ganha receita: mirar com o L2 põe o arco no R2, a corda estica no fim do puxão e o disparo estala ao soltar.
+- O cartão «Arco» traz o L2 ao mirar, a corda esticada e o disparo.
 - A receita lê a `ponte`: o valor que o HefestoPonte, dentro do jogo, escreve na caixa postal do prefixo.
 
 ## 0.6.1 (13/12/2026)

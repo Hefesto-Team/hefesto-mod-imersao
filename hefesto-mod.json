@@ -1142,6 +1142,66 @@
         "@presente": "tipo_do_r2_ao_puxar"
       },
       "cartao": "Impacto nos gatilhos"
+    },
+    {
+      "id": "tipo_do_l2_ao_mirar",
+      "rotulo": "L2 ao mirar",
+      "tipo": "escolha",
+      "escolhas": [
+        "Vibração",
+        "Resistência",
+        "Disparo",
+        "Arco",
+        "Galope",
+        "Metralhadora",
+        "Rampa de força",
+        "Curva de força",
+        "Vibração por posição",
+        "Solto"
+      ],
+      "padrao": "Solto",
+      "grupo": "Efeitos",
+      "dica": "O peso do L2 enquanto ele mira, com o jogo aberto; Solto deixa o gatilho livre",
+      "aparece_com": {
+        "@presente": "tipo_do_l2_ao_mirar"
+      },
+      "cartao": "Arco"
+    },
+    {
+      "id": "tipo_da_corda",
+      "rotulo": "Corda esticada",
+      "tipo": "escolha",
+      "escolhas": [
+        "Tremor",
+        "Pulso",
+        "Onda",
+        "Batida"
+      ],
+      "padrao": "Tremor",
+      "grupo": "Efeitos",
+      "dica": "O tremor na vibração fina direita com o arco puxado até o fim",
+      "aparece_com": {
+        "@presente": "tipo_da_corda"
+      },
+      "cartao": "Arco"
+    },
+    {
+      "id": "tipo_do_disparo",
+      "rotulo": "Disparo",
+      "tipo": "escolha",
+      "escolhas": [
+        "Estalo",
+        "Pancada",
+        "Batida",
+        "Pulso"
+      ],
+      "padrao": "Estalo",
+      "grupo": "Efeitos",
+      "dica": "O toque na vibração fina direita quando a flecha sai",
+      "aparece_com": {
+        "@presente": "tipo_do_disparo"
+      },
+      "cartao": "Arco"
     }
   ],
   "agora": [
