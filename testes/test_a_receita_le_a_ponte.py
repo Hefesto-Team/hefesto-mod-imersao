@@ -78,3 +78,19 @@ def test_o_valor_da_ponte_chega_ao_motor_pelo_nome_do_sentido() -> None:
     r2 = [(round(t), p["modo"]) for t, p in porta.de("gatilho.set") if p["lado"] == "direito"]
     assert r2[0][1] == "SlopeFeedback" and 800 <= r2[0][0] < 900
     assert r2[-1][1] == "Off" and r2[-1][0] >= 2000
+
+
+def test_o_booleano_guardado_num_bit_chega_ao_motor_pelo_bit_do_byte() -> None:
+    dados = _receita({"de": "jogo.memoria", "especie": "nivel",
+                      "leitura": {**LEITURA, "tipo": "u8"}})
+    dados["sentidos"] = {"mira_byte": dados["sentidos"]["arco_carga"]}
+    dados["derivados"] = {"arco_carga": {"expr": "bit(mira_byte, 2)"}}
+    motor = Motor(ler_receita(json.dumps(dados)))
+    motor.controles([{"uniq": UM, "jogador": 1}])
+    porta: EscritasDeMentira = TatoVivoDeMentira()
+    memoria = [(t, ("jogo.memoria", "jogo.memoria", None, {"mira_byte": byte, "t": t / 1000}))
+               for t, byte in ((300, 0b1011), (800, 0b0100), (2000, 0b1000))]
+    _correr(motor, porta, 3000, memoria)
+    r2 = [(round(t), p["modo"]) for t, p in porta.de("gatilho.set") if p["lado"] == "direito"]
+    assert r2[0][1] == "SlopeFeedback" and 800 <= r2[0][0] < 900
+    assert r2[-1][1] == "Off" and r2[-1][0] >= 2000

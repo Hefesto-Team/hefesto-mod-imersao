@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -17,7 +18,9 @@ FUNCOES: dict[str, tuple[int, int]] = {
     "abs": (1, 1),
     "limita": (3, 3),
     "mapeia": (5, 5),
+    "bit": (2, 2),
 }
+BIT_MAXIMO = 63
 
 _FICHA = re.compile(
     r"\s*(?:(?P<num>[0-9]+(?:\.[0-9]+)?)"
@@ -225,6 +228,8 @@ class _Analisador:
             minimo, maximo = FUNCOES[bruto]
             if not minimo <= len(args) <= maximo:
                 raise ExpressaoRecusada(f"«{bruto}» pede de {minimo} a {maximo} valores", coluna)
+            if bruto == "bit":
+                _bit_fixo(args[1], coluna)
             return self.contar(Chamada(bruto, tuple(args)))
         if bruto in FUNCOES:
             raise ExpressaoRecusada(f"«{bruto}» é função e pede parênteses", coluna)
@@ -233,6 +238,12 @@ class _Analisador:
             raise ExpressaoRecusada(
                 f"campo «{campo}» fora da lista ({', '.join(CAMPOS_DO_SENTIDO)})", coluna)
         return self.contar(Nome(ident, campo or None))
+
+
+def _bit_fixo(no: No, coluna: int) -> None:
+    if not (isinstance(no, Numero) and no.valor.is_integer() and 0 <= no.valor <= BIT_MAXIMO):
+        raise ExpressaoRecusada(f"o «bit» pede a posição como número inteiro de 0 a {BIT_MAXIMO}",
+                                coluna)
 
 
 def analisar(texto: str) -> No:
@@ -320,6 +331,13 @@ def _mapeia(v: list[float]) -> float:
     return para_a + fracao * (para_b - para_a)
 
 
+def _bit(v: list[float]) -> float:
+    valor, posicao = v
+    if not math.isfinite(valor):
+        return 0.0
+    return float((int(valor) >> int(posicao)) & 1)
+
+
 _BINARIOS: dict[str, Callable[[float, float], float]] = {
     "+": lambda a, b: a + b,
     "-": lambda a, b: a - b,
@@ -339,4 +357,5 @@ _FUNCOES: dict[str, Callable[[list[float]], float]] = {
     "abs": lambda v: abs(v[0]),
     "limita": lambda v: min(max(v[0], v[1]), v[2]),
     "mapeia": _mapeia,
+    "bit": _bit,
 }

@@ -16,6 +16,8 @@ ELOS_DO_MOTOR = (("World", "OwningGameInstance"), ("GameInstance", "LocalPlayers
 TIPOS_DA_RECEITA = {"f32": "f32", "f64": "f64", "i32": "i32", "u32": "u32", "i16": "i16",
                     "u16": "u16", "i8": "i8", "u8": "u8", "bool": "u8"}
 TETO_DE_ELOS = 8
+TETO_DO_NOME = 32
+SUFIXO_DO_BYTE = "_byte"
 DESCRICAO = "Monta as linhas de memória (degrau B1) a partir da descoberta do HefestoPonte."
 
 
@@ -56,14 +58,20 @@ def ler_descoberta(linhas: Iterable[str]) -> dict[str, Any]:
     return {"motor": motor, "mundos": mundos, "campos": campos, "classe": classe}
 
 
+def bit_da_mascara(campo: str, mascara: Any) -> tuple[int, int]:
+    valor = numero(mascara)
+    if valor <= 0 or valor & (valor - 1):
+        raise CacaRecusada(f"{campo} tem a máscara {mascara}, que não é um bit só")
+    posicao = valor.bit_length() - 1
+    return posicao // 8, posicao % 8
+
+
 def cadeia_do_campo(descoberta: Mapping[str, Any], dono: str, campo: str,
-                    gworld: int) -> tuple[list[int], str]:
+                    gworld: int) -> tuple[list[int], str, int | None]:
     linha = descoberta["campos"].get((dono, campo))
     if linha is None:
         raise CacaRecusada(f"a descoberta não anotou {dono}:{campo}")
-    if "mascara" in linha:
-        raise CacaRecusada(f"{campo} é um bit dentro de um byte (máscara {linha['mascara']}): "
-                           "use a ponte (B2)")
+    byte, bit = bit_da_mascara(campo, linha["mascara"]) if "mascara" in linha else (0, None)
     tipo = TIPOS_DA_RECEITA.get(str(linha.get("tipo_valor")))
     if tipo is None:
         raise CacaRecusada(f"{campo} é {linha.get('tipo_valor')}, que a receita não lê")
@@ -77,16 +85,17 @@ def cadeia_do_campo(descoberta: Mapping[str, Any], dono: str, campo: str,
         cadeia.append(numero(linha["comp_desloc"]))
     elif dono != "pawn":
         raise CacaRecusada(f"dono {dono} desconhecido")
-    cadeia.append(numero(linha["desloc"]))
+    cadeia.append(numero(linha["desloc"]) + byte)
     if len(cadeia) > TETO_DE_ELOS:
         raise CacaRecusada(f"{campo} pede {len(cadeia)} elos, e o leitor lê até {TETO_DE_ELOS}")
-    return cadeia, tipo
+    return cadeia, tipo, bit
 
 
 def montar(descoberta: Mapping[str, Any], sinais: Sequence[str], *, gworld: int, buildid: str,
            modulo: str = MODULO_PADRAO, chave: str = "steam_app_1954200",
            hz: float = 30.0) -> dict[str, Any]:
     sentidos: dict[str, Any] = {}
+    derivados: dict[str, Any] = {}
     for pedido in sinais:
         nome, igual, alvo = pedido.partition("=")
         if not igual or not nome:
@@ -96,13 +105,23 @@ def montar(descoberta: Mapping[str, Any], sinais: Sequence[str], *, gworld: int,
         if len(partes) != forma or not all(partes):
             raise CacaRecusada(f"o sinal «{pedido}» pede nome=pawn:Campo ou nome=comp:Comp:Campo")
         dono, campo = ":".join(partes[:-1]), partes[-1]
-        cadeia, tipo = cadeia_do_campo(descoberta, dono, campo, gworld)
-        sentidos[nome] = {"de": "jogo.memoria", "especie": "nivel", "leitura": {
+        cadeia, tipo, bit = cadeia_do_campo(descoberta, dono, campo, gworld)
+        lido = nome if bit is None else f"{nome}{SUFIXO_DO_BYTE}"
+        if bit is not None:
+            if len(lido) > TETO_DO_NOME:
+                raise CacaRecusada(f"o nome «{nome}» passa de {TETO_DO_NOME} letras com o "
+                                   f"«{SUFIXO_DO_BYTE}» do byte")
+            derivados[nome] = {"expr": f"bit({lido}, {bit})"}
+        sentidos[lido] = {"de": "jogo.memoria", "especie": "nivel", "leitura": {
             "tipo": tipo, "modulo": modulo, "base": hexa(cadeia[0]),
             "saltos": [hexa(s) for s in cadeia[1:]], "hz": hz}}
-    return {"jogo": {"chave": chave, "builds": {"steam_buildid": [buildid, buildid]},
-                     "leitura_de_memoria": "pede"},
-            "permissoes": ["ler:jogo.memoria"], "sentidos": sentidos}
+    pedaco: dict[str, Any] = {
+        "jogo": {"chave": chave, "builds": {"steam_buildid": [buildid, buildid]},
+                 "leitura_de_memoria": "pede"},
+        "permissoes": ["ler:jogo.memoria"], "sentidos": sentidos}
+    if derivados:
+        pedaco["derivados"] = derivados
+    return pedaco
 
 
 def caminho_do_soquete(ambiente: Mapping[str, str] | None = None) -> Path:

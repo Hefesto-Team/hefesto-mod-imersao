@@ -136,7 +136,8 @@ gramática recusam, sempre com a linha.
 | `confere` | reservado: a faixa esperada de um sentido, ou a concordância entre dois; o validador confere a forma e o motor ainda não o roda |
 
 As expressões têm números, nomes, `$entrada`, `+ - * /`, comparações, `e`, `ou`, `nao` e as
-funções `min`, `max`, `abs`, `limita` e `mapeia`. Não há `eval`: a gramática é fechada, com teto de
+funções `min`, `max`, `abs`, `limita`, `mapeia` e `bit(valor, n)` (1 se o bit `n`, de 0 a 63 e
+escrito como número, está ligado). Não há `eval`: a gramática é fechada, com teto de
 512 caracteres, 64 nós e 32 níveis um dentro do outro, e dependência circular recusa com o caminho
 do ciclo.
 

@@ -7,6 +7,7 @@
 - A receita lê a `ponte`: o valor que o HefestoPonte, dentro do jogo, escreve na caixa postal do prefixo.
 - O HefestoPonte, o instalador dele e o caçador de cadeias moram em `ponte-ue4ss/`.
 - O manifesto declara o carregador `ue4ss`, que entra só com a «Memória neste jogo» ligada.
+- A expressão da receita ganha `bit(valor, n)`: o booleano guardado num bit sai da memória sem a ponte, e o caçador de cadeias o monta sozinho.
 
 ## 0.6.1 (13/12/2026)
 

@@ -64,22 +64,53 @@ def test_as_provas_em_lua_da_ponte_passam() -> None:
 def test_a_cadeia_do_campo_segue_o_motor_e_o_componente() -> None:
     descoberta = _descoberta()
     assert descoberta["mundos"] == [0xABC000]
-    cadeia, tipo = cacar.cadeia_do_campo(descoberta, "pawn", "BowCharge", 0x5A3B2C0)
-    assert (cadeia, tipo) == ([0x5A3B2C0, 0x180, 0x38, 0, 0x30, 0x2A0, 0x5F0], "f32")
-    cadeia, _ = cacar.cadeia_do_campo(descoberta, "comp:ShieldComponent", "ShieldHealth", 1)
+    cadeia, tipo, bit = cacar.cadeia_do_campo(descoberta, "pawn", "BowCharge", 0x5A3B2C0)
+    assert (cadeia, tipo, bit) == ([0x5A3B2C0, 0x180, 0x38, 0, 0x30, 0x2A0, 0x5F0], "f32", None)
+    cadeia, _, _ = cacar.cadeia_do_campo(descoberta, "comp:ShieldComponent", "ShieldHealth", 1)
     assert cadeia == [1, 0x180, 0x38, 0, 0x30, 0x2A0, 0x4A8, 0x1C4]
     assert len(cadeia) == cacar.TETO_DE_ELOS
 
 
 @pytest.mark.parametrize(("dono", "campo", "frase"), [
-    ("comp:ShieldComponent", "bShieldUp", "use a ponte"),
     ("pawn", "Ticks", "que a receita não lê"),
     ("pawn", "Nada", "não anotou"),
-], ids=["bit-num-byte", "inteiro-de-64", "campo-que-falta"])
+    ("pawn", "bDoisBits", "não é um bit só"),
+], ids=["inteiro-de-64", "campo-que-falta", "mascara-de-dois-bits"])
 def test_o_campo_que_a_memoria_nao_le_recusa_com_a_frase(dono: str, campo: str,
                                                           frase: str) -> None:
+    descoberta = cacar.ler_descoberta(json.dumps(linha) for linha in [*DESCOBERTA, {
+        "tipo": "campo", "dono": "pawn", "campo": "bDoisBits", "tipo_valor": "bool",
+        "desloc": "0x610", "mascara": 6}])
     with pytest.raises(cacar.CacaRecusada, match=frase):
-        cacar.cadeia_do_campo(_descoberta(), dono, campo, 1)
+        cacar.cadeia_do_campo(descoberta, dono, campo, 1)
+
+
+@pytest.mark.parametrize(("mascara", "byte", "bit"), [(4, 0, 2), (1, 0, 0), (128, 0, 7),
+                                                       (0x400, 1, 2)])
+def test_o_booleano_em_bit_le_o_byte_dele_e_guarda_a_posicao(mascara: int, byte: int,
+                                                              bit: int) -> None:
+    descoberta = cacar.ler_descoberta(json.dumps(linha) for linha in [*DESCOBERTA, {
+        "tipo": "campo", "dono": "pawn", "campo": "bMirando", "tipo_valor": "bool",
+        "desloc": "0x620", "mascara": mascara}])
+    cadeia, tipo, achado = cacar.cadeia_do_campo(descoberta, "pawn", "bMirando", 1)
+    assert (cadeia[-1], tipo, achado) == (0x620 + byte, "u8", bit)
+
+
+def test_o_booleano_em_bit_vira_o_byte_lido_e_o_derivado_que_tira_o_bit() -> None:
+    pedaco = cacar.montar(_descoberta(), ["escudo=comp:ShieldComponent:bShieldUp"],
+                          gworld=0x5A3B2C0, buildid="9876543")
+    assert pedaco["derivados"] == {"escudo": {"expr": "bit(escudo_byte, 2)"}}
+    assert pedaco["sentidos"]["escudo_byte"]["leitura"]["tipo"] == "u8"
+    receita = {
+        "formato": 1, "motor": ">=1,<2", **pedaco,
+        "efeitos": {"verde": {"canal": "luz", "cor": "#00ff66", "brilho": 1.0}},
+        "regras": [{"quando": "escudo", "entao": "verde"}],
+    }
+    lida = ler_receita(json.dumps(receita, ensure_ascii=False))
+    assert lida.ordem.index("escudo") >= 0
+    with pytest.raises(cacar.CacaRecusada, match="passa de 32 letras"):
+        cacar.montar(_descoberta(), ["e" * 28 + "=comp:ShieldComponent:bShieldUp"],
+                     gworld=1, buildid="1")
 
 
 def test_a_descoberta_sem_o_motor_recusa() -> None:

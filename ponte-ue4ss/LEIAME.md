@@ -44,7 +44,8 @@ escudo, apare um golpe. A ponte anota em
 
 ## Degrau B1: só memória
 
-Para cada sinal numérico (sem `mascara`), o caçador monta a leitura da receita:
+Para cada sinal, o caçador monta a leitura da receita; o booleano com `mascara` vira o byte lido
+(`<nome>_byte`) e o derivado `bit(<nome>_byte, n)` com o nome do sinal:
 
 ```bash
 python3 cacar_cadeias.py mundo --endereco <o endereço da linha "mundo">
@@ -61,7 +62,7 @@ tire-a com `--remover`: o leitor lê a memória sozinho.
 
 ## Degrau B2: a ponte ao vivo
 
-Para eventos, bits e campos fundos demais para 8 elos, preencha `jogos/<appid>.lua`:
+Para eventos e campos fundos demais para 8 elos, preencha `jogos/<appid>.lua`:
 
 ```lua
 campos = { { sinal = "escudo", caminho = { "<Componente>", "<Campo>" } } },
@@ -70,8 +71,7 @@ ganchos = { { sinal = "aparou", funcao = "/Script/<Modulo>.<Classe>:<Funcao>", p
 
 Na receita, cada sinal vira um sentido de `jogo.memoria` com `"ponte": {"valor": "<sinal>"}`. O
 gancho vale 1 durante o pulso e 0 fora dele. O mapa do Kena (`jogos/1954200.lua`) nasce vazio: os
-nomes saem da descoberta, nunca de suposição. O booleano guardado num bit (a linha `campo` com
-`mascara`) vem por aqui, porque a expressão da receita não tem operação de bit e o `montar` o recusa.
+nomes saem da descoberta, nunca de suposição.
 
 ## Tirar
 

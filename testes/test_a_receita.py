@@ -7,7 +7,7 @@ import pytest
 from apoio import RECEITAS
 
 from motor.efeitos import para_o_trigger_set
-from receita.expressao import ExpressaoRecusada, analisar
+from receita.expressao import ExpressaoRecusada, analisar, avaliar
 from receita.formato import TAMANHO_MAXIMO, ReceitaRecusada, ler_receita, receita_vazia
 
 
@@ -103,6 +103,22 @@ def test_o_campo_desconhecido_recusa_em_todo_nivel(onde: str, receita: dict[str,
     "x if y else z", "1 < 2 < 3", "min(1)", "",
 ])
 def test_a_expressao_fora_da_lista_fechada_recusa(texto: str) -> None:
+    with pytest.raises(ExpressaoRecusada):
+        analisar(texto)
+
+
+@pytest.mark.parametrize(("valor", "posicao", "esperado"), [
+    (4, 2, 1.0), (4, 1, 0.0), (0b1010_0000, 7, 1.0), (255, 0, 1.0), (6.9, 1, 1.0), (-1, 5, 1.0),
+    (float("nan"), 0, 0.0), (float("inf"), 0, 0.0),
+])
+def test_o_bit_tira_um_bit_do_valor(valor: float, posicao: int, esperado: float) -> None:
+    no = analisar(f"bit(x, {posicao})")
+    assert avaliar(no, lambda _nome, _campo: valor, lambda _entrada: 0.0) == esperado
+
+
+@pytest.mark.parametrize("texto", ["bit(x)", "bit(x, y)", "bit(x, 1.5)", "bit(x, 64)",
+                                   "bit(x, -1)", "bit(x, $n)", "bit(x, 1, 2)"])
+def test_o_bit_pede_a_posicao_fixa_de_0_a_63(texto: str) -> None:
     with pytest.raises(ExpressaoRecusada):
         analisar(texto)
 
