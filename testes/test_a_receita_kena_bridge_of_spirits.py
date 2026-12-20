@@ -83,6 +83,23 @@ def test_puxar_o_r2_inteiro_estica_a_corda_e_soltar_toca_o_estalo_do_disparo() -
     assert not [x for x in toques if x[0] < 800]
 
 
+PUXAO_INTEIRO = [(300, entradas(UM, 0, l2=MIRA)), (800, entradas(UM, 240, l2=MIRA)),
+                 (2000, entradas(UM, 0, l2=MIRA))]
+
+
+def _cordas(opcoes: dict[str, Any]) -> set[float]:
+    porta = EscritasDeMentira(com_haptica=True)
+    _correr(_motor(opcoes), porta, 3000, PUXAO_INTEIRO)
+    return {round(p["forca"], 2) for t, p in porta.de("haptica.tocar")
+            if p["id"] == "tremor_ritmo" and p["forca"] > 0 and 800 <= t < 2000}
+
+
+def test_a_forca_da_corda_segue_o_deslizante_e_o_zero_a_cala() -> None:
+    assert (_cordas({}), _cordas({"forca_da_corda": 30})) == ({0.3}, {0.3})
+    assert _cordas({"forca_da_corda": 80}) == {0.8}
+    assert _cordas({"forca_da_corda": 0}) == set()
+
+
 def test_o_tipo_da_corda_e_do_disparo_trocam_o_padrao_tocado() -> None:
     porta = EscritasDeMentira(com_haptica=True)
     _correr(_motor({"tipo_da_corda": "Pulso", "tipo_do_disparo": "Pancada"}), porta, 3000,

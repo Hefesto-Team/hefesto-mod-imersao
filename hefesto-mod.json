@@ -1169,6 +1169,24 @@
       "cartao": "Arco"
     },
     {
+      "id": "forca_da_corda",
+      "rotulo": "Força da corda",
+      "tipo": "deslizante",
+      "minimo": 0,
+      "maximo": 100,
+      "passo": 5,
+      "padrao": 30,
+      "unidade": "%",
+      "grupo": "Efeitos",
+      "zero": "Desligado",
+      "aparece_com": {
+        "@presente": "forca_da_corda"
+      },
+      "dica": "A força do tremor com o arco puxado até o fim",
+      "cartao": "Arco",
+      "canal": "haptica"
+    },
+    {
       "id": "tipo_da_corda",
       "rotulo": "Corda esticada",
       "tipo": "escolha",

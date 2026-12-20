@@ -193,6 +193,7 @@ class _Porta:
 RECEITAS_DE_FABRICA = [RAIZ / "receitas" / "universal.json",
                        *sorted((RAIZ / "receitas" / "estudadas").glob("*.json"))]
 SO_NO_UNIVERSAL = {"alivio", "peso_da_mira"}
+SO_COM_O_ARCO = {"forca_da_corda"}
 
 
 @pytest.mark.parametrize("arquivo", RECEITAS_DE_FABRICA, ids=lambda a: a.stem)
@@ -203,6 +204,7 @@ def test_toda_receita_de_fabrica_le_as_abas_efeitos_e_susto_com_o_padrao_da_jane
                and i != ajustes.ESTILO_DO_GATILHO}
     declaradas = ler_receita(arquivo.read_bytes()).secao("entradas")
     fora = {"peso_da_mira"} if arquivo.stem == "universal" else SO_NO_UNIVERSAL
+    fora |= set() if "tipo_da_corda" in declaradas else SO_COM_O_ARCO
     pedidas = set(efeitos) - fora - set(ajustes.CANAL_DO_CORPO)
     assert pedidas <= set(declaradas)
     for ident in set(efeitos) & set(declaradas):

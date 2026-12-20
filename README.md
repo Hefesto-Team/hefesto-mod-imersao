@@ -184,9 +184,10 @@ Em `receitas/estudadas/`, uma por jogo, valem quando o jogo abre e quem joga nã
   a resistência de arco ao puxar (opção «R2 ao puxar», com «Solto» para deixar o gatilho livre). Sem memória.
 
 - `kena-bridge-of-spirits.json` (Steam 1954200): o arco no R2 enquanto o L2 mira, no tipo de «R2 ao
-  puxar» (nasce em Arco, o Bow do DualSense), a corda esticada na háptica direita com o R2 no fim e o
-  estalo do disparo ao soltar; o L2 ao mirar nasce Solto. O golpe pesado fora da mira pede o impacto
-  no R2, e o coração, o susto, o lado pelo som e a barra vermelha seguem os do Dungeons. Sem memória.
+  puxar» (nasce em Arco, o Bow do DualSense), a corda esticada na háptica direita com o R2 no fim (a
+  força no cartão «Arco», que nasce em 30%) e o estalo do disparo ao soltar; o L2 ao mirar nasce
+  Solto. O golpe pesado fora da mira pede o impacto no R2, e o coração, o susto, o lado pelo som e a
+  barra vermelha seguem os do Dungeons. Sem memória.
 
 ## A ponte UE4SS
 

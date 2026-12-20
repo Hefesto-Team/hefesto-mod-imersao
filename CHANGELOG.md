@@ -3,7 +3,7 @@
 ## Próxima
 
 - O Kena: Bridge of Spirits ganha receita: mirar com o L2 põe o arco no R2, a corda estica no fim do puxão e o disparo estala ao soltar.
-- O cartão «Arco» traz o L2 ao mirar, a corda esticada e o disparo.
+- O cartão «Arco» traz o L2 ao mirar, a força e o tipo da corda esticada e o disparo.
 - A receita lê a `ponte`: o valor que o HefestoPonte, dentro do jogo, escreve na caixa postal do prefixo.
 - O HefestoPonte, o instalador dele e o caçador de cadeias moram em `ponte-ue4ss/`.
 - O manifesto declara o carregador `ue4ss`, que entra só com a «Memória neste jogo» ligada.
