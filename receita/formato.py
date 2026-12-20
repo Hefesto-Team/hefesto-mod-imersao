@@ -24,6 +24,7 @@ NOME_DO_EVENTO = re.compile(r"[a-z][a-z0-9_.]{0,39}")
 COR = re.compile(r"#[0-9a-fA-F]{6}")
 COR_DA_ENTRADA = re.compile(r"\$[a-z][a-z0-9_]*")
 HEXA = re.compile(r"0x[0-9a-fA-F]{1,16}")
+NOME_DA_PONTE = re.compile(r"[a-z][a-z0-9_]{0,31}")
 BASE64 = re.compile(r"[A-Za-z0-9+/]+={0,2}")
 TETO_DA_IMPRESSAO = 4096
 LEITURAS_POR_RECEITA = 64
@@ -329,6 +330,12 @@ _LEITURA = estrito(
     hz=Real(0.1, 30.0),
 )
 
+_PONTE = estrito(
+    ("valor",),
+    valor=Texto(32, NOME_DA_PONTE),
+    hz=Real(0.1, 30.0),
+)
+
 _IMPRESSAO = estrito(
     ("bandas", "quadros", "vetor"),
     bandas=Inteiro(1, 64),
@@ -359,6 +366,7 @@ _SENTIDO = estrito(
     escala=Lista(Real(-1e9, 1e9), 2, minimo=2),
     limiar=Real(-1e9, 1e9),
     leitura=_LEITURA,
+    ponte=_PONTE,
     impressao=_IMPRESSAO,
     regiao=_REGIAO,
 )
@@ -543,6 +551,13 @@ class Receita:
     def memoria_para_a_porta(self) -> dict[str, Any] | None:
         entradas = []
         for nome, sentido in self.secao("sentidos").items():
+            ponte = sentido.get("ponte")
+            if ponte is not None:
+                pedida: dict[str, Any] = {"nome": nome, "ponte": ponte["valor"]}
+                if "hz" in ponte:
+                    pedida["hz"] = ponte["hz"]
+                entradas.append(pedida)
+                continue
             leitura = sentido.get("leitura")
             if leitura is None:
                 continue
@@ -713,10 +728,12 @@ def _semantica(dados: dict[str, Any], erros: Erros) -> Receita:
         if not _numero(padrao) or not entrada["minimo"] <= padrao <= entrada["maximo"]:
             erros.append(((*caminho, "padrao"), "o padrão fica fora da faixa do deslizante"))
 
-    for campo, teto, texto in (("leitura", LEITURAS_POR_RECEITA, "valores para ler"),
-                               ("regiao", REGIOES_POR_RECEITA, "regiões")):
-        if sum(campo in s for s in sentidos.values()) > teto:
-            erros.append((("sentidos",), f"a receita declara até {teto} {texto}"))
+    lidos_do_jogo = sum("leitura" in s or "ponte" in s for s in sentidos.values())
+    if lidos_do_jogo > LEITURAS_POR_RECEITA:
+        erros.append((("sentidos",),
+                      f"a receita declara até {LEITURAS_POR_RECEITA} valores para ler"))
+    if sum("regiao" in s for s in sentidos.values()) > REGIOES_POR_RECEITA:
+        erros.append((("sentidos",), f"a receita declara até {REGIOES_POR_RECEITA} regiões"))
 
     for ident, sentido in sentidos.items():
         caminho = ("sentidos", ident)
@@ -728,14 +745,20 @@ def _semantica(dados: dict[str, Any], erros: Erros) -> Receita:
             if memoria != "pede":
                 erros.append(((*caminho, "de"), (f"lê a memória com a leitura_de_memoria "
                                                 f"«{memoria}»: só «pede» lê")))
-            if "leitura" not in sentido:
-                erros.append((caminho, "o sentido da memória pede a «leitura»"))
-        elif "leitura" in sentido:
-            erros.append(((*caminho, "leitura"), "só o sentido de jogo.memoria tem «leitura»"))
+            if "leitura" in sentido and "ponte" in sentido:
+                erros.append((caminho,
+                              "o sentido da memória lê a «leitura» ou a «ponte», não as duas"))
+            elif "leitura" not in sentido and "ponte" not in sentido:
+                erros.append((caminho, "o sentido da memória pede a «leitura» ou a «ponte»"))
+        else:
+            for campo in ("leitura", "ponte"):
+                if campo in sentido:
+                    erros.append(((*caminho, campo), f"só o sentido de jogo.memoria tem «{campo}»"))
         _conferir_a_impressao(sentido, caminho, erros)
         _conferir_a_regiao(sentido, caminho, erros)
         if (sentido["especie"] != "evento" and "campo" not in sentido
-                and "leitura" not in sentido and "regiao" not in sentido):
+                and "leitura" not in sentido and "ponte" not in sentido
+                and "regiao" not in sentido):
             erros.append((caminho, "o sentido de nível ou de estado pede o «campo»"))
         escala = sentido.get("escala")
         if escala and escala[0] == escala[1]:

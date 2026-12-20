@@ -1,5 +1,9 @@
 # Mudanças
 
+## Próxima
+
+- A receita lê a `ponte`: o valor que o HefestoPonte, dentro do jogo, escreve na caixa postal do prefixo.
+
 ## 0.6.1 (13/12/2026)
 
 - Cada estilo de jogo tem o próprio efeito no L2 e no R2. A escolha de antes vale para todos até você mudar.

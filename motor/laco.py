@@ -100,7 +100,7 @@ def _campo(dados: Any, caminho: str) -> Any:
 def _campo_do_sentido(ident: str, sentido: dict[str, Any]) -> str | None:
     if "campo" in sentido:
         return str(sentido["campo"])
-    if "leitura" in sentido:
+    if "leitura" in sentido or "ponte" in sentido:
         return ident
     if "regiao" in sentido:
         return f"regioes.{ident}"
