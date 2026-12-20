@@ -390,9 +390,9 @@ def _ini(caminho: Path) -> dict[str, str]:
     return saida
 
 
-MAPA_SEM_GANCHO = 'return {campos = {}, ganchos = {}, padroes = {}} -- funcao = "comentário"\n'
+MAPA_SEM_GANCHO = 'return {campos = {}, ganchos = {}, padroes = {}} -- funcao = "comentário"\n'  # noqa-acento
 MAPA_COM_GANCHO = ('return {campos = {}, ganchos = {{sinal = "aparou", '
-                   'função = "/Game/X.Y:Z", pulso_ms = 150}}}\n')
+                   'funcao = "/Game/X.Y:Z", pulso_ms = 150}}}\n')  # noqa-acento
 
 
 @pytest.mark.parametrize(("mapa", "pak", "script", "jogo", "mods"), [
