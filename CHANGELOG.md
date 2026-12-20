@@ -8,6 +8,13 @@
 - O HefestoPonte, o instalador dele e o caçador de cadeias moram em `ponte-ue4ss/`.
 - O manifesto declara o carregador `ue4ss`, que entra só com a «Memória neste jogo» ligada.
 - A expressão da receita ganha `bit(valor, n)`: o booleano guardado num bit sai da memória sem a ponte, e o caçador de cadeias o monta sozinho.
+- No jogo que o Hefesto confirma nativo do DualSense e que não tem receita, o «Automático» usa a `receitas/complementar.json`: sem impacto nos gatilhos e sem Som no corpo por cima da háptica do jogo; a luz do dano fica em todo estilo, e o coração e o susto no alto-falante, só no Terror.
+
+### Decidido por delegação em 20/12/2026, a validar
+
+- A complementar aparece na faixa do alto como «Universal»: um rótulo próprio é texto novo na tela e espera o desenho.
+- A sua receita sem chave de jogo vence a complementar, como vence o universal.
+- Na complementar, a luz do dano e o lado na luz valem em todo estilo, e os Gatilhos que vibram (o motor, não o gatilho) seguem ligados.
 
 ## 0.6.1 (13/12/2026)
 

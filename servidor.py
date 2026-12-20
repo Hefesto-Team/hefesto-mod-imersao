@@ -47,6 +47,8 @@ from receita.formato import Receita, ReceitaRecusada, ler_receita, receita_vazia
 
 ARQUIVO_DA_RECEITA = ARQUIVO_DE_ANTES
 ARQUIVO_DO_UNIVERSAL = AQUI / "receitas" / "universal.json"
+ARQUIVO_DA_COMPLEMENTAR = AQUI / "receitas" / "complementar.json"
+NATIVO_CONFIRMADO = "confirmado"
 PASTA_DAS_ESTUDADAS = AQUI / "receitas" / "estudadas"
 ARQUIVO_DAS_OPCOES = ajustes.ARQUIVO_DAS_OPCOES
 OPCAO_DA_RECEITA = "receita"
@@ -238,6 +240,14 @@ def carregar_o_universal(arquivo: Path = ARQUIVO_DO_UNIVERSAL) -> Receita:
     except (OSError, ReceitaRecusada) as exc:
         diario(f"o universal {arquivo} não se leu; nada toca:\n{exc}")
         return receita_vazia()
+
+
+def carregar_a_complementar(arquivo: Path = ARQUIVO_DA_COMPLEMENTAR) -> Receita | None:
+    try:
+        return replace(ler_receita(arquivo.read_bytes()), universal=True)
+    except (OSError, ReceitaRecusada) as exc:
+        diario(f"a complementar {arquivo} não se leu; o jogo nativo fica com o universal:\n{exc}")
+        return None
 
 
 def _lidos(receita: Receita) -> set[str]:
@@ -474,6 +484,7 @@ class Extensao:
         self.importada_vista = biblioteca.marca_da_importada() if biblioteca else None
         self.dados = dados
         self.jogo: str | None = None
+        self.nativo_de: str | None = None
         self.vendo = False
         self.tela: str | None = None
         self.opcoes = ajustes.com_a_tela(ler_as_opcoes(dados), self.vendo)
@@ -616,8 +627,7 @@ class Extensao:
             if ident in self.calados:
                 continue
             forca = ajustes.nivel(self.niveis, ajustes.CONTROLE_DA_FORCA, ident) / 100
-            if pedido := ajustes.pedido_do_corpo(self.motor.opcoes, forca,
-                                                 self.motor.sem_do_estilo):
+            if pedido := ajustes.pedido_do_corpo(self.motor.opcoes, forca, self._sem_no_corpo()):
                 pedidos[controle["uniq"]] = pedido
         return pedidos
 
@@ -633,9 +643,14 @@ class Extensao:
                 pedidos[controle["uniq"]] = pedido
         return pedidos
 
+    def _sem_no_corpo(self) -> frozenset[str]:
+        if self.escolhida.origem == "complementar":
+            return self.motor.sem_do_estilo | {ajustes.SOM_NO_CORPO}
+        return self.motor.sem_do_estilo
+
     def presentes(self) -> list[str]:
-        corpo = [n for n in (ajustes.SOM_NO_CORPO, ajustes.GATILHOS_QUE_VIBRAM)
-                 if n not in self.motor.sem_do_estilo]
+        sem = self._sem_no_corpo()
+        corpo = [n for n in (ajustes.SOM_NO_CORPO, ajustes.GATILHOS_QUE_VIBRAM) if n not in sem]
         memoria = [PRESENTE_DA_MEMORIA] if self._le_a_memoria() or self.memoria_vale else []
         nomes = [*memoria, *corpo, *presentes_da_receita(self.receita)]
         return list(dict.fromkeys(nomes))[:TETO_DOS_PRESENTES]
@@ -837,7 +852,8 @@ class Extensao:
         self.importada_vista = self.biblioteca.marca_da_importada()
         self.do_jogo = (self.biblioteca.do_jogo(self.jogo)
                         if self.escolha == UNIVERSAL_SEMPRE else None)
-        nova = self.biblioteca.para(self.jogo, self.escolha)
+        nova = self.biblioteca.para(self.jogo, self.escolha,
+                                    nativo=self.jogo is not None and self.nativo_de == self.jogo)
         if (nova.marca == self.escolhida.marca and nova.nome == self.escolhida.nome
                 and nova.receita.dados == self.receita.dados):
             return
@@ -1008,6 +1024,14 @@ class Extensao:
             await self.publicar_se_mudou()
             if self.jogo is not None:
                 self.procurar_em_fundo()
+        elif topico == "jogo.identidade" and isinstance(dados, dict):
+            chave = dados.get("chave")
+            nativo_de = (chave if isinstance(chave, str) and chave
+                         and dados.get("dualsense_nativo") == NATIVO_CONFIRMADO else None)
+            if nativo_de != self.nativo_de:
+                self.nativo_de = nativo_de
+                await self.escolher()
+                await self.publicar_se_mudou()
         elif topico == "jogo.estilo" and isinstance(dados, dict):
             estilo = dados.get("estilo")
             self.estilo_do_jogo = estilo if isinstance(estilo, str) and estilo else None
@@ -1072,7 +1096,8 @@ async def rodar(ao_nascer: Callable[[Extensao], None] | None = None) -> int:
     porta = await Porta.abrir(caminho)
     await porta.pedir("mod.ola", {"ficha": ficha})
     biblioteca = Biblioteca(PASTA_DAS_ESTUDADAS, dados, carregar_o_universal, diario,
-                            ajustes.arquivo_da_importada(pasta_da_pessoa(dados)))
+                            ajustes.arquivo_da_importada(pasta_da_pessoa(dados)),
+                            carregar_a_complementar)
     opcoes = ler_as_opcoes(dados)
     biblioteca.nome_da_importada = ajustes.nome_da_importada(opcoes)
     extensao = Extensao(porta, biblioteca.para(None, escolha_da_receita(opcoes)), biblioteca,

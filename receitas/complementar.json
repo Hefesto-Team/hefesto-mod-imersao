@@ -1,0 +1,86 @@
+{
+  "formato": 1,
+  "motor": ">=1,<2",
+  "permissoes": [
+    "ler:jogo.som",
+    "ler:jogo.vibracao",
+    "ler:jogo.haptica",
+    "ler:microfone.nivel",
+    "ler:jogo.tela",
+    "ler:movimento"
+  ],
+  "entradas": {
+    "lado_na_luz": {"rotulo": "Lado na luz", "tipo": "ligado", "padrao": false},
+    "coracao": {"rotulo": "Coração", "tipo": "deslizante", "minimo": 0, "maximo": 100,
+                "padrao": 100},
+    "alivio": {"rotulo": "Alívio", "tipo": "deslizante", "minimo": 0, "maximo": 100,
+               "padrao": 100},
+    "luz_do_dano": {"rotulo": "Luz do dano", "tipo": "ligado", "padrao": true},
+    "cor_do_dano": {"rotulo": "Cor do dano", "tipo": "cor", "padrao": "#ff0000"},
+    "susto_no_alto_falante": {"rotulo": "Susto no alto-falante", "tipo": "ligado",
+                              "padrao": true},
+    "intervalo_do_susto": {"rotulo": "Intervalo do susto", "tipo": "deslizante", "minimo": 1,
+                           "maximo": 30, "padrao": 5},
+    "duracao_do_susto": {"rotulo": "Duração do susto", "tipo": "deslizante", "minimo": 100,
+                         "maximo": 1500, "padrao": 300},
+    "volume_do_susto": {"rotulo": "Volume do susto", "tipo": "deslizante", "minimo": 0,
+                        "maximo": 100, "padrao": 100},
+    "clima": {"rotulo": "Clima", "tipo": "deslizante", "minimo": 10, "maximo": 90,
+              "padrao": 35},
+    "tipo_do_coracao": {"rotulo": "Coração", "tipo": "escolha",
+      "escolhas": ["Batida", "Pancada", "Pulso", "Tremor", "Estalo", "Onda"],
+      "padrao": "Batida"},
+    "tipo_do_alivio": {"rotulo": "Alívio", "tipo": "escolha",
+      "escolhas": ["Batida", "Pancada", "Pulso", "Tremor", "Estalo", "Onda"],
+      "padrao": "Batida"}
+  },
+  "sentidos": {
+    "estalo_forte": {"de": "sentido.som", "especie": "evento", "nome": "estalo_forte"},
+    "estalo_esquerdo": {"de": "sentido.som", "especie": "evento", "nome": "estalo_forte",
+                        "campo": "lado", "igual": "esquerdo"},
+    "estalo_direito": {"de": "sentido.som", "especie": "evento", "nome": "estalo_forte",
+                       "campo": "lado", "igual": "direito"},
+    "batimento": {"de": "sentido.rumble", "especie": "nivel", "nome": "nivel", "campo": "tensao"},
+    "dano_do_rumble": {"de": "sentido.rumble", "especie": "nivel", "nome": "nivel",
+                       "campo": "dano_recente"},
+    "rajada": {"de": "sentido.rumble", "especie": "evento", "nome": "rajada"},
+    "silencio": {"de": "sentido.microfone", "especie": "nivel", "nome": "nivel",
+                 "campo": "silencio"},
+    "sobressalto": {"de": "sentido.microfone", "especie": "nivel", "nome": "nivel",
+                    "campo": "sobressalto"},
+    "quieto": {"de": "sentido.quietude", "especie": "nivel", "nome": "nivel", "campo": "quieto"},
+    "largado": {"de": "sentido.quietude", "especie": "nivel", "nome": "nivel", "campo": "largado"},
+    "dano_da_tela": {"de": "sentido.tela", "especie": "nivel", "nome": "nivel",
+                     "campo": "dano_recente"},
+    "dano_visto": {"de": "sentido.tela", "especie": "evento", "nome": "dano"}
+  },
+  "derivados": {
+    "tensao": {"expr": "limita(max(batimento, dano_do_rumble * 0.5, dano_da_tela * 0.5) + (silencio + quieto) * 0.3 * (1 - largado) - sobressalto * 0.6, 0, 1)"}
+  },
+  "estados": {
+    "tenso": {"quando": "tensao > $clima / 100", "histerese": 0.1, "minimo_ms": 2000}
+  },
+  "efeitos": {
+    "coracao": {"canal": "haptica", "padrao": "coracao", "tipo": "$tipo_do_coracao", "lado": "ambos",
+                "forca": "mapeia(tensao, 0.35, 1, 0.35, 0.8) * $coracao / 100",
+                "bpm": "mapeia(tensao, 0, 1, 60, 140)"},
+    "alivio": {"canal": "haptica", "padrao": "coracao", "tipo": "$tipo_do_alivio", "lado": "ambos",
+               "forca": "0.25 * $alivio / 100",
+               "bpm": 60, "dura_ms": 3000},
+    "luzes_da_esquerda": {"canal": "leds", "lado": "esquerdo", "dura_ms": 600},
+    "luzes_da_direita": {"canal": "leds", "lado": "direito", "dura_ms": 600},
+    "vermelho": {"canal": "luz", "cor": "$cor_do_dano", "brilho": 1.0, "dura_ms": 400},
+    "susto_no_alto_falante": {"canal": "som", "som": "recorte",
+                              "volume": "$volume_do_susto / 100",
+                              "dura_ms": "$duracao_do_susto"}
+  },
+  "regras": [
+    {"quando": "tenso", "entao": "coracao", "senao": "alivio", "para": "todos"},
+    {"quando": "estalo_esquerdo e $lado_na_luz", "entao": "luzes_da_esquerda", "para": "todos"},
+    {"quando": "estalo_direito e $lado_na_luz", "entao": "luzes_da_direita", "para": "todos"},
+    {"quando": "rajada e $luz_do_dano", "entao": "vermelho", "para": "quem_levou"},
+    {"quando": "dano_visto e $luz_do_dano", "entao": "vermelho", "para": "todos"},
+    {"quando": "estalo_forte e tenso e $susto_no_alto_falante", "entao": "susto_no_alto_falante",
+     "prioridade": 10, "espera_ms": "$intervalo_do_susto * 1000", "para": "todos"}
+  ]
+}

@@ -16,6 +16,7 @@ ROTULOS = {
     "estudada": "Receita estudada",
     "comunidade": "Receita da comunidade",
     "universal": "Universal",
+    "complementar": "Universal",
 }
 PELO_JOGO = "Pelo jogo"
 UNIVERSAL_SEMPRE = "Universal"
@@ -51,12 +52,14 @@ class Escolhida:
 class Biblioteca:
     def __init__(self, estudadas: Path, dados: Path | None, universal: Callable[[], Receita],
                  diario: Callable[[str], None] | None = None,
-                 importada: Path | None = None) -> None:
+                 importada: Path | None = None,
+                 complementar: Callable[[], Receita | None] | None = None) -> None:
         self.estudadas = estudadas
         self.dados = dados
         self.importada = importada
         self.nome_da_importada = ""
         self._universal = universal
+        self._complementar = complementar or (lambda: None)
         self._diario = diario or (lambda _frase: None)
         self._guardadas: dict[Path, tuple[tuple[int, int], Receita | None]] = {}
 
@@ -132,7 +135,8 @@ class Biblioteca:
     def do_jogo(self, chave: str | None) -> Escolhida | None:
         return self._achar(chave)[0]
 
-    def para(self, chave: str | None, escolha: str = PELO_JOGO) -> Escolhida:
+    def para(self, chave: str | None, escolha: str = PELO_JOGO,
+             nativo: bool = False) -> Escolhida:
         if escolha == SUA_SEMPRE and (importada := self.da_importada()) is not None:
             return importada
         if escolha != UNIVERSAL_SEMPRE:
@@ -141,6 +145,8 @@ class Biblioteca:
                 return do_jogo
             if geral is not None:
                 return geral
+            if nativo and (complementar := self._complementar()) is not None:
+                return Escolhida(complementar, "complementar")
         return Escolhida(self._universal(), "universal")
 
 

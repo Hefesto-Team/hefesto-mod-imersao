@@ -22,7 +22,7 @@ def _manifesto() -> dict[str, Any]:
 
 
 def _receitas() -> list[Path]:
-    return [RAIZ / "receitas" / "universal.json",
+    return [RAIZ / "receitas" / "universal.json", RAIZ / "receitas" / "complementar.json",
             *sorted((RAIZ / "receitas" / "estudadas").glob("*.json"))]
 
 

@@ -30,7 +30,7 @@ sentidos  →  derivados  →  estados  →  regras  →  efeitos  →  a porta
   (a importada pela linha «Receita» da janela, que o Hefesto guarda ao lado do `opcoes.json`, depois
   `$HEFESTO_MOD_DADOS/receitas/*.json`, e o `receita.json` de antes, que vale em todo jogo), a
   estudada (`receitas/estudadas/`), a da comunidade e, sem nenhuma, o **universal**
-  (`receitas/universal.json`). A recusada não vale, e o diário diz a linha do erro. A troca entra
+  (`receitas/universal.json`), ou a complementar no jogo nativo do DualSense. A recusada não vale, e o diário diz a linha do erro. A troca entra
   no tique seguinte e devolve ao jogo o canal da receita velha; a faixa do alto da janela diz qual
   vale.
 - As `entradas` da receita são as opções da janela «Configurar»: o motor lê o `opcoes.json` salvo
@@ -173,6 +173,17 @@ que sente, no menor entre o nível próprio dele (25 %, o primeiro degrau) e o V
 `escrever:alto_falante`), com o mesmo prazo de 5 s e a mesma renovação. O Volume em 0 %, o controle
 calado, o canal «Alto-falante» desligado e a receita do jogo no lugar do universal soltam o pedido. A
 porta que cede (o controle sem endpoint de som, o Modo Nativo) diz o motivo, e a linha do minuto o conta.
+
+## A complementar
+
+`receitas/complementar.json` vale no lugar do universal, em «Automático», no jogo que o Hefesto
+confirmou nativo do DualSense (o `dualsense_nativo` em `confirmado` no `jogo.identidade`) e que não
+tem receita: o jogo já escreve nos gatilhos e na vibração fina, e a extensão só completa. Ela não tem
+impacto nos gatilhos, golpe com lado, susto no tato nem peso da mira, e o Som no corpo não liga por
+cima da háptica do jogo. Ficam a luz do dano e o lado na luz, em todo estilo, e o coração, o alívio e
+o susto no alto-falante, só no Terror. A faixa do alto diz «Universal». O Hefesto que não manda o
+campo, ou um valor diferente de `confirmado`, deixa tudo como antes; a sua receita sem chave vence a
+complementar, como vence o universal.
 
 ## As receitas estudadas
 
