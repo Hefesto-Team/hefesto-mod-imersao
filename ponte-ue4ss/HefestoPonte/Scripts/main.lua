@@ -27,6 +27,8 @@ function Ponte.montar(api)
     local mapa = Ponte.mapa_do_jogo(appid)
     local leitura = Leitura.nova(mapa, api.relogio)
     local caixa = Caixa.abrir(Caixa.caminho(temp, appid, separador), api.abrir)
+    local achar = Leitura.lembrar(api.achar, api.relogio, Config.procurar_de_novo_ms,
+                                  Config.renovar_ms)
     local descoberta
     if Config.descoberta then
         local caminho = temp .. separador .. "hefesto-ponte-descoberta-" .. appid .. ".jsonl"
@@ -35,7 +37,8 @@ function Ponte.montar(api)
             local padroes = {}
             for _, padrao in ipairs(Config.padroes) do padroes[#padroes + 1] = padrao end
             for _, padrao in ipairs(mapa.padroes or {}) do padroes[#padroes + 1] = padrao end
-            descoberta = Descoberta.nova(arquivo, padroes, api.relogio, Config.todos)
+            descoberta = Descoberta.nova(arquivo, padroes, api.relogio, Config.todos,
+                                         Config.descoberta_opcoes)
         end
     end
     local volta = 0
@@ -44,15 +47,19 @@ function Ponte.montar(api)
         if volta % Config.reenganchar_a_cada == 1 then
             leitura:enganchar(api.registrar)
         end
-        local personagem = Leitura.personagem(api.achar)
-        leitura:ler(personagem)
+        if mapa.campos and #mapa.campos > 0 then
+            leitura:ler((Leitura.personagem(achar)))
+        end
         if caixa then
             local valores = leitura:valores()
             valores.ponte_viva = 1
             caixa:escrever(valores, api.relogio())
         end
-        if descoberta and volta % Config.descoberta_a_cada == 1 then
-            pcall(descoberta.passo, descoberta, api.achar)
+        if descoberta then
+            local ok, segue = pcall(descoberta.passo, descoberta, achar)
+            if ok and segue == false then
+                descoberta = nil
+            end
         end
     end
 end

@@ -9,6 +9,9 @@
 - O manifesto declara o carregador `ue4ss`, que entra só com a «Memória neste jogo» ligada.
 - A expressão da receita ganha `bit(valor, n)`: o booleano guardado num bit sai da memória sem a ponte, e o caçador de cadeias o monta sozinho.
 - No jogo que o Hefesto confirma nativo do DualSense e que não tem receita, o «Automático» usa a `receitas/complementar.json`: sem impacto nos gatilhos e sem Som no corpo por cima da háptica do jogo; a luz do dano fica em todo estilo, e o coração e o susto no alto-falante, só no Terror.
+- A ponte UE4SS entra leve: sem o console gráfico do UE4SS (e os ouvintes dele em todo objeto criado), sem o despejo de falha, sem os ganchos que ela não usa e só com o HefestoPonte no `mods.txt`; os mods de desenvolvedor do pacote não entram. O `--remover` tira também a pasta `LogicMods` vazia.
+- A descoberta da ponte não pesa o quadro: trabalha em fatias de 1 ms por volta, para sozinha em 10 minutos ou depois de achar a vida, e o laço normal procura o controle uma vez em vez de a cada volta.
+- A descoberta abre as estruturas e os arranjos dos componentes do personagem (`comp:Resources.Vida.Atual`) e anota como vida o número que cai junto com o sinal de dano.
 
 ### Decidido por delegação em 20/12/2026, a validar
 

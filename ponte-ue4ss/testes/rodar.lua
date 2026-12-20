@@ -157,6 +157,7 @@ prova("a descoberta anota o motor, os campos com deslocamento e cada mudança", 
     descoberta:passo(achar)
     pawn.BowCharge = 0.5
     escudo.bShieldUp = true
+    relogio.agora = 5300
     descoberta:passo(achar)
     local texto = table.concat(linhas(arquivo.conteudo), "\n")
     local esperadas = {
@@ -170,14 +171,194 @@ prova("a descoberta anota o motor, os campos com deslocamento e cada mudança", 
         '{"campo":"bIsAiming","desloc":"0x5F4","dono":"pawn","t":5000,"tipo":"campo","tipo_valor":"bool","valor":0}',
         '{"campo":"ShieldComponent","classe":"Class /Script/Kena.Escudo","desloc":"0x4A8","t":5000,"tipo":"componente"}',
         '"campo":"bShieldUp","comp_desloc":"0x4A8","desloc":"0x1C0","dono":"comp:ShieldComponent","mascara":4',
-        '{"campo":"BowCharge","dono":"pawn","t":5000,"tipo":"mudou","valor":0.5}',
-        '{"campo":"bShieldUp","dono":"comp:ShieldComponent","t":5000,"tipo":"mudou","valor":1}',
+        '{"campo":"BowCharge","dono":"pawn","t":5300,"tipo":"mudou","valor":0.5}',
+        '{"campo":"bShieldUp","dono":"comp:ShieldComponent","t":5300,"tipo":"mudou","valor":1}',
     }
     for _, esperada in ipairs(esperadas) do
         assert(texto:find(esperada, 1, true), "faltou: " .. esperada .. "\n" .. texto)
     end
     assert(not texto:find('"WalkSpeed"', 1, true), "campo sem padrão não entra")
     igual(select(2, texto:gsub('"tipo":"motor"', "")), 4, "o motor sai uma vez por personagem")
+end)
+
+local function personagem_grande(componentes, campos)
+    local props, valores = {}, {}
+    for c = 1, componentes do
+        local lista, dados = {}, {}
+        for f = 1, campos do
+            lista[#lista + 1] = Dubles.propriedade("HitValor" .. f, "FloatProperty", 0x100 + 4 * f)
+            dados["HitValor" .. f] = f
+        end
+        local nome = "Comp" .. c
+        valores[nome] = Dubles.objeto(0x10000 + c, Dubles.classe("Class /Script/Jogo.C" .. c, lista),
+                                      dados, {tipos = {["/Script/Engine.ActorComponent"] = true}})
+        props[#props + 1] = Dubles.propriedade(nome, "ObjectProperty", 0x600 + 8 * c)
+    end
+    return Dubles.objeto(0x1000, Dubles.classe("Class /Script/Jogo.Heroi", props), valores)
+end
+
+local function sem_tempo(texto)
+    local saida = {}
+    for _, linha in ipairs(linhas(texto)) do
+        saida[#saida + 1] = (linha:gsub(',?"t":[%d.]+', ""))
+    end
+    return table.concat(saida, "\n")
+end
+
+prova("a descoberta se fatia com teto por volta e acaba igual à inteira", function()
+    local inteira = Dubles.arquivo()
+    local pawn = personagem_grande(30, 12)
+    local achar = achador(pawn)
+    Descoberta.nova(inteira, {"hit"}, Dubles.relogio(0), false, {teto_ms = math.huge}):passo(achar)
+    local fatiada = Dubles.arquivo()
+    local relogio = Dubles.relogio_que_anda(0, 0.25)
+    local descoberta = Descoberta.nova(fatiada, {"hit"}, relogio, false, {teto_ms = 1})
+    local voltas, pior = 0, 0
+    repeat
+        local antes = relogio.agora
+        descoberta:passo(achar)
+        voltas = voltas + 1
+        pior = math.max(pior, relogio.agora - antes)
+    until descoberta.rotina == nil or voltas > 10000
+    assert(voltas > 20, "a volta inteira coube numa fatia só: " .. voltas)
+    assert(pior <= 2.5, "uma fatia passou do teto: " .. pior .. " ms")
+    igual(sem_tempo(fatiada.conteudo), sem_tempo(inteira.conteudo), "a fatiada anota o mesmo")
+    igual(select(2, inteira.conteudo:gsub('"tipo":"campo"', "")), 30 * 12, "campos")
+end)
+
+prova("a descoberta para sozinha no prazo e não procura mais nada", function()
+    local pawn = personagem_grande(2, 2)
+    local achar, chamadas = achador(pawn), 0
+    local function contando(nome) chamadas = chamadas + 1 return achar(nome) end
+    local arquivo = Dubles.arquivo()
+    local relogio = Dubles.relogio(0)
+    local descoberta = Descoberta.nova(arquivo, {"hit"}, relogio, false, {prazo_ms = 60000})
+    igual(descoberta:passo(contando), true, "no começo")
+    relogio.agora = 60000
+    igual(descoberta:passo(contando), false, "no prazo")
+    local depois = chamadas
+    relogio.agora = 90000
+    igual(descoberta:passo(contando), false, "depois do prazo")
+    igual(chamadas, depois, "achar depois do fim")
+    assert(arquivo.fechado, "o arquivo ficou aberto")
+    assert(arquivo.conteudo:find('{"motivo":"prazo","t":60000,"tipo":"fim"}', 1, true), arquivo.conteudo)
+end)
+
+local function heroi_que_apanha()
+    local recurso = Dubles.classe("ScriptStruct /Script/Jogo.Recurso", {
+        Dubles.propriedade("Atual", "FloatProperty", 0x0),
+        Dubles.propriedade("Maximo", "FloatProperty", 0x4),
+    })
+    local vetor = Dubles.classe("ScriptStruct /Script/CoreUObject.Vector", {
+        Dubles.propriedade("X", "FloatProperty", 0x0),
+    })
+    local recursos = Dubles.objeto(0x3000, Dubles.classe("Class /Script/Jogo.ResourcesComponent", {
+        Dubles.propriedade("Vida", "StructProperty", 0x100, nil, {estrutura = recurso}),
+        Dubles.propriedade("Folego", "StructProperty", 0x108, nil, {estrutura = recurso}),
+        Dubles.propriedade("Cargas", "ArrayProperty", 0x110, nil, {
+            interno = Dubles.propriedade("Cargas", "StructProperty", 0, nil, {estrutura = recurso})}),
+        Dubles.propriedade("Onde", "StructProperty", 0x120, nil, {estrutura = vetor}),
+    }), {Vida = Dubles.estrutura({Atual = 100.0, Maximo = 100.0}),
+         Folego = Dubles.estrutura({Atual = 50.0, Maximo = 50.0}),
+         Cargas = Dubles.arranjo({Dubles.estrutura({Atual = 3, Maximo = 3})}),
+         Onde = Dubles.estrutura({X = 9.0})},
+       {tipos = {["/Script/Engine.ActorComponent"] = true}})
+    local resposta = Dubles.objeto(0x4000, Dubles.classe("Class /Script/Jogo.HitResponseComponent", {
+        Dubles.propriedade("Contador", "IntProperty", 0x40),
+    }), {Contador = 0}, {tipos = {["/Script/Engine.ActorComponent"] = true}})
+    local pawn = Dubles.objeto(0x1000, Dubles.classe("Class /Script/Jogo.Heroi", {
+        Dubles.propriedade("LastHit", "BoolProperty", 0x700, 1),
+        Dubles.propriedade("Resources", "ObjectProperty", 0x660),
+        Dubles.propriedade("PlayerHitResponse", "ObjectProperty", 0x668),
+    }), {LastHit = false, Resources = recursos, PlayerHitResponse = resposta})
+    return pawn, recursos, resposta
+end
+
+prova("a descoberta abre a estrutura e o arranjo do componente e acha a vida que cai no dano", function()
+    local pawn, recursos, resposta = heroi_que_apanha()
+    local achar = achador(pawn)
+    local arquivo = Dubles.arquivo()
+    local relogio = Dubles.relogio(1000)
+    local descoberta = Descoberta.nova(arquivo, {"hit"}, relogio, false,
+                                       {estruturas_de_fora = {"Vector"}, parar_com_a_vida = 3})
+    local function volta(agora)
+        relogio.agora = agora
+        return descoberta:passo(achar)
+    end
+    volta(1000)
+    recursos.Folego.Atual = 40.0
+    volta(1300)
+    volta(4000)
+    pawn.LastHit = true
+    recursos.Vida.Atual = 75.0
+    recursos.Cargas[1].Atual = 2
+    volta(4300)
+    recursos.Vida.Atual = 50.0
+    resposta.Contador = 1
+    volta(7000)
+    pawn.LastHit = false
+    recursos.Vida.Atual = 25.0
+    recursos.Folego.Atual = 30.0
+    igual(volta(10000), false, "a descoberta para depois de achar a vida três vezes")
+    local texto = arquivo.conteudo
+    local esperadas = {
+        '"aberto":true,"campo":"Vida","classe":"ScriptStruct /Script/Jogo.Recurso","comp_desloc":"0x660","conteiner":"estrutura","desloc":"0x100","dono":"comp:Resources"',
+        '"aberto":true,"campo":"Cargas","classe":"ArrayProperty","comp_desloc":"0x660","conteiner":"arranjo","desloc":"0x110","dono":"comp:Resources","itens":1',
+        '{"campo":"Vida.Atual","comp_desloc":"0x660","desloc":"0x100","dono":"comp:Resources","t":4300,"tipo":"campo","tipo_valor":"f32","valor":75}',
+        '{"caminho":"comp:Resources.Vida.Atual","campo":"Vida.Atual","comp_desloc":"0x660","de":100,"desloc":"0x100","dono":"comp:Resources","para":75,"sem_dano":0,"sinal":"pawn:LastHit","t":4300,"tipo":"vida","tipo_valor":"f32","vezes":1}',
+        '"campo":"Cargas[1].Atual","comp_desloc":"0x660","dono":"comp:Resources","por_ponteiro":true,"t":4300,"tipo":"campo"',
+        '"caminho":"comp:Resources.Vida.Atual","campo":"Vida.Atual","comp_desloc":"0x660","de":75,"desloc":"0x100","dono":"comp:Resources","para":50,"sem_dano":0,"sinal":"comp:PlayerHitResponse:Contador","t":7000,"tipo":"vida","tipo_valor":"f32","vezes":2}',
+        '"caminho":"comp:Resources.Folego.Atual","campo":"Folego.Atual","comp_desloc":"0x660","de":40,"desloc":"0x108","dono":"comp:Resources","para":30,"sem_dano":1',
+        '{"caminho":"comp:Resources.Vida.Atual","motivo":"vida","t":10000,"tipo":"fim","vezes":3}',
+    }
+    for _, esperada in ipairs(esperadas) do
+        assert(texto:find(esperada, 1, true), "faltou: " .. esperada .. "\n" .. texto)
+    end
+    assert(not texto:find("Onde", 1, true), "a estrutura de fora entrou")
+    assert(not texto:find('"de":50,"desloc":"0x108"', 1, true), "a queda sem dano virou vida")
+    igual(select(2, texto:gsub('"tipo":"vida"', "")), 5, "linhas de vida")
+end)
+
+prova("o laço normal procura o controle uma vez e só o procura de novo quando ele morre", function()
+    local pawn = personagem_do_kena()
+    local achar, controle = achador(pawn)
+    local chamadas = 0
+    local function contando(nome) chamadas = chamadas + 1 return achar(nome) end
+    local relogio = Dubles.relogio(0)
+    local lembrado = Leitura.lembrar(contando, relogio, 1000, 5000)
+    for t = 0, 3300, 33 do
+        relogio.agora = t
+        igual(Leitura.personagem(lembrado), pawn, "personagem em " .. t)
+    end
+    igual(chamadas, 1, "FindFirstOf com o controle vivo")
+    relogio.agora = 5000
+    lembrado("PlayerController")
+    igual(chamadas, 2, "renovado a cada 5 s")
+    local morto = false
+    controle.IsValid = function() return not morto end
+    morto = true
+    for t = 5033, 6100, 33 do
+        relogio.agora = t
+        igual(Leitura.personagem(lembrado), nil, "sem controle em " .. t)
+    end
+    igual(chamadas, 3, "procura de novo uma vez por segundo, no máximo")
+end)
+
+prova("a ponte sem campos na receita não procura o personagem", function()
+    package.loaded["jogos.4343"] = {campos = {}, ganchos = {}}
+    package.loaded["config"] = {periodo_ms = 33, reenganchar_a_cada = 60, descoberta = false,
+                                procurar_de_novo_ms = 1000, renovar_ms = 5000, todos = false,
+                                padroes = {}, descoberta_opcoes = {}}
+    package.loaded["main"] = nil
+    local Ponte = require("main")
+    local chamadas = 0
+    local abrir = Dubles.abridor()
+    local passo = Ponte.montar({getenv = function(nome) return ({SteamAppId = "4343"})[nome] end,
+                                relogio = Dubles.relogio(0), abrir = abrir,
+                                achar = function() chamadas = chamadas + 1 return Dubles.morto() end,
+                                registrar = function() end})
+    for _ = 1, 100 do passo() end
+    igual(chamadas, 0, "FindFirstOf sem campos")
 end)
 
 prova("o JSON escapa aspas e controle e larga o NaN", function()
@@ -194,7 +375,8 @@ prova("a ponte monta pelo appid, lê o mapa e escreve a caixa no TEMP do prefixo
         ganchos = {},
     }
     package.loaded["config"] = {periodo_ms = 33, reenganchar_a_cada = 60, descoberta = false,
-                                descoberta_a_cada = 30, todos = false, padroes = {}}
+                                procurar_de_novo_ms = 1000, renovar_ms = 5000, todos = false,
+                                padroes = {}, descoberta_opcoes = {}}
     package.loaded["main"] = nil
     local Ponte = require("main")
     local abrir, abertos = Dubles.abridor()

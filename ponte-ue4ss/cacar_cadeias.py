@@ -71,6 +71,8 @@ def cadeia_do_campo(descoberta: Mapping[str, Any], dono: str, campo: str,
     linha = descoberta["campos"].get((dono, campo))
     if linha is None:
         raise CacaRecusada(f"a descoberta não anotou {dono}:{campo}")
+    if linha.get("por_ponteiro") or "desloc" not in linha:
+        raise CacaRecusada(f"{campo} mora num arranjo ou num mapa: leia pela ponte (degrau B2)")
     byte, bit = bit_da_mascara(campo, linha["mascara"]) if "mascara" in linha else (0, None)
     tipo = TIPOS_DA_RECEITA.get(str(linha.get("tipo_valor")))
     if tipo is None:

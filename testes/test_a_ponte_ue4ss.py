@@ -4,6 +4,7 @@ import hashlib
 import importlib
 import importlib.util
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -111,6 +112,20 @@ def test_o_booleano_em_bit_vira_o_byte_lido_e_o_derivado_que_tira_o_bit() -> Non
     with pytest.raises(cacar.CacaRecusada, match="passa de 32 letras"):
         cacar.montar(_descoberta(), ["e" * 28 + "=comp:ShieldComponent:bShieldUp"],
                      gworld=1, buildid="1")
+
+
+def test_o_campo_da_estrutura_soma_o_deslocamento_e_o_do_arranjo_recusa() -> None:
+    descoberta = cacar.ler_descoberta(json.dumps(linha) for linha in [*DESCOBERTA, {
+        "tipo": "campo", "dono": "comp:Resources", "comp_desloc": "0x660", "campo": "Vida.Atual",
+        "tipo_valor": "f32", "desloc": "0x104"}, {
+        "tipo": "campo", "dono": "comp:Resources", "comp_desloc": "0x660",
+        "campo": "Cargas[1].Atual", "tipo_valor": "f32", "por_ponteiro": True}])
+    cadeia, tipo, _ = cacar.cadeia_do_campo(descoberta, "comp:Resources", "Vida.Atual", 1)
+    assert (cadeia[-2:], tipo) == ([0x660, 0x104], "f32")
+    pedaco = cacar.montar(descoberta, ["vida=comp:Resources:Vida.Atual"], gworld=1, buildid="1")
+    assert pedaco["sentidos"]["vida"]["leitura"]["tipo"] == "f32"
+    with pytest.raises(cacar.CacaRecusada, match="mora num arranjo ou num mapa"):
+        cacar.cadeia_do_campo(descoberta, "comp:Resources", "Cargas[1].Atual", 1)
 
 
 def test_a_descoberta_sem_o_motor_recusa() -> None:
@@ -277,8 +292,11 @@ def test_o_remover_tira_so_o_que_bate_com_a_lista_e_deixa_o_que_mudou(tmp_path: 
     lista = "".join(f"{hashlib.sha256(conteudo).hexdigest()}  {nome}\n" for nome, conteudo in (
         ("dwmapi.dll", b"posto"), ("Mods/HefestoPonte/Scripts/config.lua", b"como foi posto")))
     (win64 / ".hefesto-ponte.sha256").write_text(lista, encoding="utf-8")
+    logic = win64.parents[1] / "Content" / "Paks" / "LogicMods"
+    logic.mkdir(parents=True)
     feito = _instalar(tmp_path, "--remover")
     assert feito.returncode == 0, feito.stderr
+    assert not logic.exists()
     assert "fica (mudou depois da instalação ou já saiu): Mods/HefestoPonte/Scripts/config.lua" in (
         feito.stdout)
     assert set(_pasta(win64)) == {EXE, "Mods/HefestoPonte/Scripts/config.lua"}
@@ -323,3 +341,134 @@ def test_a_caixa_que_a_ponte_escreve_no_prefixo_e_a_que_o_leitor_le(tmp_path: Pa
     if caminho_da_caixa is not None:
         assert leitor.ler_registro_da_ponte(bruto) == (1, {"ponte_viva": 1.0})
         assert caixa.ler() == {"ponte_viva": 1.0}
+
+
+def _leve() -> Any:
+    molde = importlib.util.spec_from_file_location("ue4ss_leve", PONTE / "ue4ss_leve.py")
+    assert molde is not None and molde.loader is not None
+    modulo = importlib.util.module_from_spec(molde)
+    molde.loader.exec_module(modulo)
+    return modulo
+
+
+leve = _leve()
+
+INI_DO_PACOTE = (
+    "\ufeff[Overrides]\r\nModsFolderPath =\r\n\r\n[General]\r\nEnableHotReloadSystem = 0\r\n"
+    "UseCache = 1\r\n\r\n[EngineVersionOverride]\r\nMajorVersion = \r\nMinorVersion = \r\n\r\n"
+    "[Debug]\r\n; Whether to enable the external UE4SS debug console.\r\nConsoleEnabled = 1\r\n"
+    "GuiConsoleEnabled = 1\r\nGuiConsoleVisible = 1\r\nGraphicsAPI = opengl\r\n\r\n[Hooks]\r\n"
+    "HookProcessInternal = 1\r\nHookProcessLocalScriptFunction = 1\r\nHookInitGameState = 1\r\n"
+    "HookCallFunctionByNameWithArguments = 1\r\nHookBeginPlay  = 1\r\nHookLocalPlayerExec = 1\r\n"
+    "FExecVTableOffsetInLocalPlayer = 0x28\r\n\r\n[CrashDump]\r\nEnableDumping = 1\r\n"
+    "FullMemoryDump = 0\r\n")
+MODS_DO_PACOTE = ("CheatManagerEnablerMod", "ConsoleCommandsMod", "ConsoleEnablerMod", "Keybinds",
+                  "BPModLoaderMod", "BPML_GenericFunctions", "shared")
+
+
+def _pacote(pasta: Path) -> Path:
+    pasta.mkdir(parents=True)
+    for nome in ("dwmapi.dll", "UE4SS.dll"):
+        (pasta / nome).write_bytes(nome.encode())
+    (pasta / "UE4SS-settings.ini").write_bytes(INI_DO_PACOTE.encode("utf-8"))
+    for mod in MODS_DO_PACOTE:
+        (pasta / "Mods" / mod / "Scripts").mkdir(parents=True)
+        (pasta / "Mods" / mod / "Scripts" / "main.lua").write_text("-- mod\n", encoding="utf-8")
+    (pasta / "Mods" / "mods.txt").write_text(
+        "".join(f"{m} : 1\r\n" for m in MODS_DO_PACOTE if m != "shared"), encoding="utf-8")
+    return pasta
+
+
+def _ini(caminho: Path) -> dict[str, str]:
+    saida, secao = {}, ""
+    for linha in caminho.read_text(encoding="utf-8-sig").splitlines():
+        if linha.startswith("["):
+            secao = linha.strip("[]")
+        elif "=" in linha and not linha.startswith(";"):
+            chave, valor = (p.strip() for p in linha.split("=", 1))
+            saida[f"{secao}.{chave}"] = valor
+    return saida
+
+
+MAPA_SEM_GANCHO = 'return {campos = {}, ganchos = {}, padroes = {}} -- funcao = "comentário"\n'
+MAPA_COM_GANCHO = ('return {campos = {}, ganchos = {{sinal = "aparou", '
+                   'função = "/Game/X.Y:Z", pulso_ms = 150}}}\n')
+
+
+@pytest.mark.parametrize(("mapa", "pak", "script", "jogo", "mods"), [
+    (MAPA_SEM_GANCHO, False, "0", "0", "HefestoPonte : 1\r\n"),
+    (MAPA_COM_GANCHO, False, "1", "0", "HefestoPonte : 1\r\n"),
+    (MAPA_SEM_GANCHO, True, "1", "1",
+     "BPModLoaderMod : 1\r\nBPML_GenericFunctions : 1\r\nHefestoPonte : 1\r\n"),
+], ids=["so-a-ponte", "mapa-que-engancha", "com-logic-mods"])
+def test_o_ue4ss_entra_leve_sem_console_sem_ganchos_a_toa_e_so_com_a_ponte(
+        tmp_path: Path, mapa: str, pak: bool, script: str, jogo: str, mods: str) -> None:
+    extraido = _pacote(tmp_path / "ue4ss")
+    (tmp_path / "mapa.lua").write_text(mapa, encoding="utf-8")
+    logic = tmp_path / "LogicMods"
+    logic.mkdir()
+    if pak:
+        (logic / "Algum_P.pak").write_bytes(b"pak")
+    carga = tmp_path / "carga"
+    leve.montar(extraido, carga, mapa=tmp_path / "mapa.lua", logic_mods=logic, motor="4.27")
+    ini = _ini(carga / "UE4SS-settings.ini")
+    assert {chave: ini[chave] for chave in (
+        "Debug.ConsoleEnabled", "Debug.GuiConsoleEnabled", "Debug.GuiConsoleVisible",
+        "CrashDump.EnableDumping", "General.EnableHotReloadSystem",
+        "Hooks.HookCallFunctionByNameWithArguments", "Hooks.HookLocalPlayerExec")} == dict.fromkeys((
+            "Debug.ConsoleEnabled", "Debug.GuiConsoleEnabled", "Debug.GuiConsoleVisible",
+            "CrashDump.EnableDumping", "General.EnableHotReloadSystem",
+            "Hooks.HookCallFunctionByNameWithArguments", "Hooks.HookLocalPlayerExec"), "0")
+    assert (ini["Hooks.HookProcessInternal"], ini["Hooks.HookProcessLocalScriptFunction"]) == (
+        script, script)
+    assert (ini["Hooks.HookInitGameState"], ini["Hooks.HookBeginPlay"]) == (jogo, jogo)
+    assert (ini["EngineVersionOverride.MajorVersion"],
+            ini["EngineVersionOverride.MinorVersion"]) == ("4", "27")
+    bruto = (carga / "UE4SS-settings.ini").read_bytes()
+    assert bruto.startswith(b"\xef\xbb\xbf[Overrides]\r\n")
+    assert b"HookBeginPlay  = " + jogo.encode() + b"\r\n" in bruto
+    assert (carga / "Mods" / "mods.txt").read_bytes() == mods.encode()
+    postos = {p.name for p in (carga / "Mods").iterdir() if p.is_dir()}
+    assert postos == ({"BPModLoaderMod", "BPML_GenericFunctions", "shared"} if pak else set())
+
+
+def test_o_ini_sem_a_chave_que_a_ponte_desliga_recusa(tmp_path: Path) -> None:
+    extraido = _pacote(tmp_path / "ue4ss")
+    (extraido / "UE4SS-settings.ini").write_text(
+        INI_DO_PACOTE.replace("EnableDumping = 1\r\n", ""), encoding="utf-8")
+    with pytest.raises(leve.CargaRecusada, match=r"\[CrashDump\] EnableDumping"):
+        leve.montar(extraido, tmp_path / "carga", mapa=tmp_path / "nao-ha.lua", logic_mods=None,
+                    motor=None)
+
+
+ZIP_DE_VERDADE = os.environ.get("HEFESTO_UE4SS_ZIP")
+
+
+@pytest.mark.skipif(not ZIP_DE_VERDADE, reason="sem HEFESTO_UE4SS_ZIP (o UE4SS_v3.0.1.zip oficial)")
+def test_o_instalador_poe_o_ue4ss_leve_e_o_remover_devolve_a_pasta(tmp_path: Path) -> None:
+    win64 = _biblioteca(tmp_path)
+    paks = win64.parents[1] / "Content" / "Paks"
+    paks.mkdir(parents=True)
+    antes = _pasta(win64)
+    feito = _instalar(tmp_path, "--ue4ss", str(ZIP_DE_VERDADE), "--motor", "4.27")
+    assert feito.returncode == 0, feito.stderr
+    ini = _ini(win64 / "UE4SS-settings.ini")
+    assert (ini["Debug.GuiConsoleEnabled"], ini["CrashDump.EnableDumping"],
+            ini["Hooks.HookProcessInternal"], ini["Hooks.HookProcessLocalScriptFunction"],
+            ini["Hooks.HookCallFunctionByNameWithArguments"]) == ("0", "0", "0", "0", "0")
+    assert (win64 / "Mods" / "mods.txt").read_bytes() == b"HefestoPonte : 1\r\n"
+    assert sorted(p.name for p in (win64 / "Mods").iterdir() if p.is_dir()) == ["HefestoPonte"]
+    (win64 / "Mods" / "ConsoleEnablerMod" / "Scripts").mkdir(parents=True)
+    orfao = win64 / "Mods" / "ConsoleEnablerMod" / "Scripts" / "main.lua"
+    orfao.write_bytes(b"de uma instalacao antiga")
+    with (win64 / ".hefesto-ponte.sha256").open("a", encoding="utf-8") as lista:
+        lista.write(f"{hashlib.sha256(orfao.read_bytes()).hexdigest()}  "
+                    "Mods/ConsoleEnablerMod/Scripts/main.lua\n")
+    feito = _instalar(tmp_path, "--ue4ss", str(ZIP_DE_VERDADE), "--motor", "4.27")
+    assert feito.returncode == 0, feito.stderr
+    assert not (win64 / "Mods" / "ConsoleEnablerMod").exists()
+    (paks / "LogicMods").mkdir()
+    feito = _instalar(tmp_path, "--remover")
+    assert feito.returncode == 0, feito.stderr
+    assert _pasta(win64) == antes
+    assert not (paks / "LogicMods").exists()

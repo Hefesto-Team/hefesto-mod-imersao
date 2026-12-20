@@ -44,6 +44,10 @@ UE4SS.dll na mesma pasta, o arranjo que funciona no Wine. O Kena só abre para o
 do GUObjectArray (Nexus, mod 29), que se baixa à mão. Cada arquivo posto entra numa lista com o
 sha256, e o --remover tira só o que bate com ela.
 
+O UE4SS entra leve (ue4ss_leve.py): sem console gráfico, sem despejo de falha, sem os ganchos que
+a ponte não usa e só com o HefestoPonte no mods.txt; os mods de desenvolvedor do pacote não entram,
+e o BPModLoader entra só se houver .pak em Content/Paks/LogicMods.
+
 Opções:
   --appid N            o jogo da Steam (padrão 1954200, o Kena)
   --motor M.m          a versão do Unreal para o UE4SS (padrão 4.27 no Kena)
@@ -140,11 +144,15 @@ jogo_aberto() {
 }
 jogo_aberto && morrer "feche o jogo antes de mexer na pasta dele"
 
-remover_tudo() {
-    local lista="${win64}/${LISTA}" soma relativo
-    [ -f "$lista" ] || morrer "não há ${LISTA} em ${win64}: nada que este script pôs"
+logic_mods="$(dirname "$(dirname "$win64")")/Content/Paks/LogicMods"
+
+tirar_da_lista() {
+    local lista="$1" fica="${2:-}" soma relativo
     while read -r soma relativo; do
         [ -n "$relativo" ] || continue
+        if [ -n "$fica" ] && cut -d' ' -f3- "$fica" | grep -qxF -- "$relativo"; then
+            continue
+        fi
         if [ -f "${win64}/${relativo}" ] && [ "$(sha256sum "${win64}/${relativo}" | cut -d' ' -f1)" = "$soma" ]; then
             fazer rm -f -- "${win64}/${relativo}"
         else
@@ -153,6 +161,15 @@ remover_tudo() {
     done < "$lista"
     if [ "$seco" = 0 ]; then
         find "${win64}/Mods" "${win64}/UE4SS_Signatures" -depth -type d -empty -delete 2>/dev/null || true
+    fi
+}
+
+remover_tudo() {
+    local lista="${win64}/${LISTA}"
+    [ -f "$lista" ] || morrer "não há ${LISTA} em ${win64}: nada que este script pôs"
+    tirar_da_lista "$lista"
+    if [ -d "$logic_mods" ] && [ -z "$(ls -A -- "$logic_mods")" ]; then
+        fazer rmdir -- "$logic_mods"
     fi
     fazer rm -f -- "$lista"
     falar "pronto: a ponte saiu de ${win64}"
@@ -192,45 +209,35 @@ for parte in dwmapi.dll UE4SS.dll UE4SS-settings.ini Mods/mods.txt; do
     [ -e "${trabalho}/ue4ss/${parte}" ] || morrer "o zip do UE4SS não tem ${parte}"
 done
 
-ini="${trabalho}/ue4ss/UE4SS-settings.ini"
-if [ -n "$motor" ]; then
-    sed -i "s/^MajorVersion = [^[:cntrl:]]*/MajorVersion = ${motor%%.*}/; s/^MinorVersion = [^[:cntrl:]]*/MinorVersion = ${motor#*.}/" "$ini"
-fi
-sed -i 's/^GuiConsoleVisible = [^[:cntrl:]]*/GuiConsoleVisible = 0/; s/^ConsoleEnabled = [^[:cntrl:]]*/ConsoleEnabled = 0/' "$ini"
+carga="${trabalho}/carga"
+python3 -I "${AQUI}/ue4ss_leve.py" --de "${trabalho}/ue4ss" --para "$carga" \
+    --mapa "${MOD_DE_ORIGEM}/Scripts/jogos/${appid}.lua" --logicmods "$logic_mods" \
+    ${motor:+--motor "$motor"} || morrer "não consegui montar o UE4SS leve"
 
-mods="${trabalho}/ue4ss/Mods/mods.txt"
-python3 -I - "$mods" <<'PY'
-import sys
-caminho = sys.argv[1]
-linhas = open(caminho, encoding="utf-8-sig").read().splitlines()
-linhas = [l for l in linhas if not l.strip().startswith("HefestoPonte")]
-alvo = next((i for i, l in enumerate(linhas) if l.strip().startswith("; Built-in keybinds")), len(linhas))
-linhas.insert(alvo, "HefestoPonte : 1")
-open(caminho, "w", encoding="utf-8", newline="\r\n").write("\n".join(linhas) + "\n")
-PY
-
-mkdir -p "${trabalho}/ue4ss/Mods/HefestoPonte"
-cp -r -- "${MOD_DE_ORIGEM}/." "${trabalho}/ue4ss/Mods/HefestoPonte/"
-: > "${trabalho}/ue4ss/Mods/HefestoPonte/enabled.txt"
+mkdir -p "${carga}/Mods/HefestoPonte"
+cp -r -- "${MOD_DE_ORIGEM}/." "${carga}/Mods/HefestoPonte/"
+: > "${carga}/Mods/HefestoPonte/enabled.txt"
 if [ "$descoberta" = 1 ]; then
-    sed -i 's/^    descoberta = false,/    descoberta = true,/' "${trabalho}/ue4ss/Mods/HefestoPonte/Scripts/config.lua"
-    grep -q '^    descoberta = true,' "${trabalho}/ue4ss/Mods/HefestoPonte/Scripts/config.lua" \
+    sed -i 's/^    descoberta = false,/    descoberta = true,/' "${carga}/Mods/HefestoPonte/Scripts/config.lua"
+    grep -q '^    descoberta = true,' "${carga}/Mods/HefestoPonte/Scripts/config.lua" \
         || morrer "não consegui ligar a descoberta no config.lua"
 fi
 if [ -n "$assinatura" ]; then
-    mkdir -p "${trabalho}/ue4ss/UE4SS_Signatures"
-    cp -- "$assinatura" "${trabalho}/ue4ss/UE4SS_Signatures/GUObjectArray.lua"
+    mkdir -p "${carga}/UE4SS_Signatures"
+    cp -- "$assinatura" "${carga}/UE4SS_Signatures/GUObjectArray.lua"
 fi
-rm -f -- "${trabalho}/ue4ss/README.md" "${trabalho}/ue4ss/Changelog.md"
 
 lista_nova="${trabalho}/lista"
-(cd "${trabalho}/ue4ss" && find . -type f -print | sed 's|^\./||' | sort | while IFS= read -r relativo; do
+(cd "$carga" && find . -type f -print | sed 's|^\./||' | sort | while IFS= read -r relativo; do
     sha256sum -- "$relativo"
 done) > "$lista_nova"
 
+if [ -f "${win64}/${LISTA}" ]; then
+    tirar_da_lista "${win64}/${LISTA}" "$lista_nova"
+fi
 falar "pondo $(wc -l < "$lista_nova") arquivos em ${win64}"
 while read -r _ relativo; do
-    fazer install -D -m 0644 -- "${trabalho}/ue4ss/${relativo}" "${win64}/${relativo}"
+    fazer install -D -m 0644 -- "${carga}/${relativo}" "${win64}/${relativo}"
 done < "$lista_nova"
 fazer install -m 0644 -- "$lista_nova" "${win64}/${LISTA}"
 

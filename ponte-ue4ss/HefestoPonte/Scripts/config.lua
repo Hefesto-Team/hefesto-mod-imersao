@@ -1,11 +1,30 @@
 return {
     periodo_ms = 33,
     reenganchar_a_cada = 60,
+    procurar_de_novo_ms = 1000,
+    renovar_ms = 5000,
     descoberta = false,
-    descoberta_a_cada = 30,
     todos = false,
     padroes = {
         "aim", "attack", "charge", "damage", "dash", "draw", "focus", "health", "hit",
         "parry", "shield", "stamina",
+    },
+    descoberta_opcoes = {
+        teto_ms = 1,
+        intervalo_ms = 250,
+        prazo_ms = 10 * 60 * 1000,
+        janela_ms = 2000,
+        parar_com_a_vida = 3,
+        teto_de_candidatos = 6000,
+        teto_de_itens = 8,
+        profundidade = 2,
+        sinais = {"hit", "damage", "hurt"},
+        sinais_de_fora = {"deal", "multihit"},
+        estruturas_de_fora = {
+            "Vector", "Vector2D", "Vector4", "Rotator", "Quat", "Transform", "Color",
+            "LinearColor", "Box", "BoxSphereBounds", "BodyInstance", "WalkableSlopeOverride",
+            "LightmassPrimitiveSettings", "LightingChannels", "CollisionResponse",
+            "ActorComponentTickFunction", "ActorTickFunction", "Guid",
+        },
     },
 }

@@ -10,10 +10,11 @@ Hefesto entra no processo do jogo, e nenhum soquete abre dentro do Wine.
 | `HefestoPonte/Scripts/main.lua` | monta a ponte pelo `SteamAppId`, lê o mapa do jogo a 30 Hz e escreve a caixa |
 | `HefestoPonte/Scripts/caixa.lua` | o registro HP1: uma linha, número nas duas pontas, batida a cada 250 ms |
 | `HefestoPonte/Scripts/leitura.lua` | os campos do personagem por caminho de nomes e os ganchos de função |
-| `HefestoPonte/Scripts/descoberta.lua` | o modo descoberta: classe, deslocamentos e cada mudança, em JSON por linha |
-| `HefestoPonte/Scripts/config.lua` | a volta de 33 ms, a descoberta (o `--descoberta` a liga), o `todos` e os pedaços de nome que fazem um campo candidato |
+| `HefestoPonte/Scripts/descoberta.lua` | o modo descoberta: classe, deslocamentos, estruturas e arranjos, cada mudança e a vida, em JSON por linha, em fatias de 1 ms |
+| `HefestoPonte/Scripts/config.lua` | a volta de 33 ms, a descoberta (o `--descoberta` a liga), o `todos`, os pedaços de nome que fazem um campo candidato e o teto, o prazo e os sinais de dano da descoberta |
 | `HefestoPonte/Scripts/jogos/<appid>.lua` | o mapa do jogo: `campos` e `ganchos`, preenchidos pela descoberta |
 | `instalar-ponte.sh` | põe e tira o UE4SS v3.0.1 (pelo sha256) e o mod na pasta do jogo |
+| `ue4ss_leve.py` | monta o UE4SS leve: o ini sem console, sem despejo e sem os ganchos que a ponte não usa, e o `mods.txt` só com o HefestoPonte |
 | `cacar_cadeias.py` | acha o GWorld pelo caçador do leitor e monta as linhas de memória (sem a ponte) |
 | `receita-de-prova.json` | a receita que pede a memória e pinta a barra de verde com a ponte viva |
 | `testes/rodar.lua` | as provas em Lua puro, com dublês do UE4SS (`lua5.4 testes/rodar.lua`) |
@@ -41,6 +42,18 @@ escudo, apare um golpe. A ponte anota em
 - uma linha `campo` por candidato, com o `dono` (`pawn` ou `comp:<Componente>`), o `tipo_valor`, o
   `desloc` e, no booleano guardado num bit, a `mascara`;
 - uma linha `mudou` a cada valor que anda. O campo que muda junto com o gesto é o sinal.
+- uma linha `conteiner` por estrutura, arranjo ou mapa dos componentes; a descoberta abre a estrutura
+  (dois níveis) e os primeiros 8 itens do arranjo, e o campo de dentro ganha o caminho
+  (`Vida.Atual`, `Cargas[1].Atual`). O mapa só abre num UE4SS que o lê em Lua (o v3.0.1 não lê);
+- uma linha `vida` quando um número cai junto com um sinal de dano (um campo com `hit`, `damage` ou
+  `hurt` no nome ou no dono), com o `de`, o `para`, o `sinal`, as `vezes` e as quedas `sem_dano`. A vida
+  é a que cai em todo dano e nunca fora dele;
+- uma linha `fim` quando a descoberta para sozinha: em 10 minutos (`prazo`) ou depois de a mesma vida
+  cair em três danos seguidos (`vida`).
+
+A descoberta trabalha em fatias de 1 ms por volta do jogo e começa uma rodada a cada 250 ms. O campo
+de uma estrutura entra no caçador como `comp:<Componente>:<Estrutura>.<Campo>`; o de um arranjo ou de
+um mapa mora atrás de um ponteiro, e o caçador o recusa: leia-o pela ponte (degrau B2).
 
 ## Degrau B1: só memória
 
@@ -73,7 +86,19 @@ Na receita, cada sinal vira um sentido de `jogo.memoria` com `"ponte": {"valor":
 gancho vale 1 durante o pulso e 0 fora dele. O mapa do Kena (`jogos/1954200.lua`) nasce vazio: os
 nomes saem da descoberta, nunca de suposição.
 
+## O UE4SS leve
+
+O instalador põe do pacote só o `dwmapi.dll`, o `UE4SS.dll` e o `UE4SS-settings.ini`, e desliga no ini
+o console gráfico (`GuiConsoleEnabled`, que com o `bUseUObjectArrayCache` põe ouvintes em todo objeto
+criado e destruído e abre a janela OpenGL no Ctrl+O), o despejo de falha e os ganchos de
+`ProcessInternal`, `ProcessLocalScriptFunction`, `CallFunctionByNameWithArguments`, `InitGameState`,
+`BeginPlay` e `LocalPlayerExec`. A ponte usa o `LoopAsync`, o `ExecuteInGameThread` (que pendura no
+`ProcessEvent`, sempre ligado) e o `FindFirstOf`, nenhum deles atrás desses ganchos. O gancho de
+script volta quando o mapa do jogo engancha função (`ganchos` com `funcao`), e o BPModLoader, com os
+ganchos dele, só quando há `.pak` em `Content/Paks/LogicMods`.
+
 ## Tirar
 
 `./instalar-ponte.sh --remover` apaga só o que a lista `.hefesto-ponte.sha256` diz que ele pôs, e
-deixa o arquivo que você mudou depois. Desligue também a «Memória neste jogo».
+deixa o arquivo que você mudou depois; a pasta `Content/Paks/LogicMods` sai se estiver vazia.
+Reinstalar por cima tira o que a lista velha tinha e a nova não tem. Desligue também a «Memória neste jogo».

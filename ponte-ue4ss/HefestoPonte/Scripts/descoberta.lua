@@ -16,6 +16,16 @@ Descoberta.MOTOR = {
     {classe = "PlayerController", campo = "AcknowledgedPawn"},
 }
 
+Descoberta.PADRAO = {
+    teto_ms = 1, intervalo_ms = 250, prazo_ms = 10 * 60 * 1000, janela_ms = 2000,
+    parar_com_a_vida = 3, teto_de_candidatos = 6000, teto_de_itens = 8, profundidade = 2,
+    sinais = {"hit", "damage", "hurt"}, sinais_de_fora = {"deal", "multihit"},
+    estruturas_de_fora = {},
+}
+
+local NUMERO_DE_VIDA = {f32 = true, f64 = true, i8 = true, i16 = true, i32 = true, i64 = true,
+                        u16 = true, u32 = true, u64 = true}
+
 local ESCAPES = {['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t"}
 
 local function texto_json(texto)
@@ -48,7 +58,7 @@ function Descoberta.json(tabela)
 end
 
 local function hexa(numero)
-    return string.format("0x%X", numero)
+    return numero and string.format("0x%X", numero) or nil
 end
 
 local function nome_de(coisa)
@@ -56,25 +66,112 @@ local function nome_de(coisa)
     return ok and nome or nil
 end
 
-local function cada_propriedade(objeto, fazer)
-    local ok, classe = pcall(function() return objeto:GetClass() end)
-    while ok and Leitura.vivo(classe) do
-        classe:ForEachProperty(function(propriedade)
-            return fazer(propriedade)
-        end)
-        ok, classe = pcall(function() return classe:GetSuperStruct() end)
+local function chamar(coisa, metodo)
+    local ok, valor = pcall(function() return coisa[metodo](coisa) end)
+    if ok then
+        return valor
     end
+    return nil
+end
+
+local function descrever(propriedade)
+    local classe = nome_de(chamar(propriedade, "GetClass"))
+    local d = {nome = nome_de(propriedade), classe = classe,
+               desloc = chamar(propriedade, "GetOffset_Internal")}
+    if classe == "BoolProperty" then
+        local mascara = chamar(propriedade, "GetFieldMask")
+        if mascara and mascara ~= 255 then
+            d.mascara = mascara
+        end
+    elseif classe == "StructProperty" then
+        local estrutura = chamar(propriedade, "GetStruct")
+        d.estrutura = Leitura.vivo(estrutura) and estrutura or nil
+    elseif classe == "ArrayProperty" then
+        local interno = chamar(propriedade, "GetInner")
+        d.interno = interno and descrever(interno) or nil
+    elseif classe == "MapProperty" then
+        local valor = chamar(propriedade, "GetValueProp")
+        d.interno = valor and descrever(valor) or nil
+    end
+    return d
+end
+
+function Descoberta.propriedades_do_tipo(tipo)
+    local lista, atual = {}, tipo
+    while Leitura.vivo(atual) do
+        pcall(function()
+            atual:ForEachProperty(function(propriedade)
+                local ok, d = pcall(descrever, propriedade)
+                if ok and d.nome then
+                    lista[#lista + 1] = d
+                end
+            end)
+        end)
+        atual = chamar(atual, "GetSuperStruct")
+    end
+    return lista
+end
+
+function Descoberta.propriedades(objeto)
+    return Descoberta.propriedades_do_tipo(chamar(objeto, "GetClass"))
 end
 
 function Descoberta.deslocamento(objeto, campo)
-    local achado
-    cada_propriedade(objeto, function(propriedade)
-        if nome_de(propriedade) == campo then
-            achado = propriedade:GetOffset_Internal()
-            return true
+    for _, d in ipairs(Descoberta.propriedades(objeto)) do
+        if d.nome == campo then
+            return d.desloc
+        end
+    end
+    return nil
+end
+
+local function desembrulhar(valor)
+    local ok, dentro = pcall(function() return valor:get() end)
+    if ok then
+        return dentro
+    end
+    return valor
+end
+
+local function enesimo(mapa, passo)
+    local achado, n = nil, 0
+    mapa:ForEach(function(_, valor)
+        n = n + 1
+        if n == passo.n then
+            achado = valor
         end
     end)
-    return achado
+    return desembrulhar(achado)
+end
+
+local function indexar(atual, passo)
+    return atual[passo]
+end
+
+local function seguir(raiz, passos)
+    local atual = raiz
+    for _, passo in ipairs(passos) do
+        if not Leitura.vivo(atual) then
+            return nil
+        end
+        local ok, proximo = pcall(type(passo) == "table" and enesimo or indexar, atual, passo)
+        if not ok then
+            return nil
+        end
+        atual = proximo
+    end
+    return atual
+end
+
+function Descoberta.ler(raiz, passos)
+    local atual = seguir(raiz, passos)
+    if type(atual) == "boolean" then
+        return atual and 1 or 0
+    end
+    if type(atual) == "number" then
+        return atual
+    end
+    return nil
 end
 
 local function bate(nome, padroes)
@@ -87,10 +184,28 @@ local function bate(nome, padroes)
     return false
 end
 
-function Descoberta.nova(arquivo, padroes, relogio, todos)
-    return setmetatable({arquivo = arquivo, padroes = padroes, relogio = relogio, todos = todos,
-                         candidatos = {}, ultimos = {}, personagem = nil, mundo = nil},
-                        Descoberta)
+local function com(passos, mais)
+    local copia = {table.unpack(passos)}
+    copia[#copia + 1] = mais
+    return copia
+end
+
+function Descoberta.nova(arquivo, padroes, relogio, todos, opcoes)
+    local self = setmetatable({arquivo = arquivo, padroes = padroes, relogio = relogio,
+                               todos = todos, candidatos = {}, pendentes = {}, personagem = nil,
+                               mundo = nil, evento = 0, dano_ate = -math.huge, duracao = 0},
+                              Descoberta)
+    for chave, valor in pairs(Descoberta.PADRAO) do
+        self[chave] = valor
+    end
+    for chave, valor in pairs(opcoes or {}) do
+        self[chave] = valor
+    end
+    self.fora = {}
+    for _, nome in ipairs(self.estruturas_de_fora) do
+        self.fora[nome] = true
+    end
+    return self
 end
 
 function Descoberta:anotar(tabela)
@@ -98,46 +213,156 @@ function Descoberta:anotar(tabela)
     self.arquivo:write(Descoberta.json(tabela), "\n")
 end
 
-function Descoberta:_campos(objeto, dono, extra)
-    cada_propriedade(objeto, function(propriedade)
-        local nome = nome_de(propriedade)
-        local classe = nome_de(propriedade:GetClass())
-        local tipo = classe and Descoberta.TIPOS[classe]
-        if nome and tipo and (self.todos or bate(nome, self.padroes)) then
-            local linha = {tipo = "campo", dono = dono, campo = nome, tipo_valor = tipo,
-                           desloc = hexa(propriedade:GetOffset_Internal())}
-            if tipo == "bool" then
-                local ok, mascara = pcall(function() return propriedade:GetFieldMask() end)
-                if ok and mascara and mascara ~= 255 then
-                    linha.mascara = mascara
-                end
+function Descoberta:_folego()
+    if self.relogio() - self.inicio >= self.teto_ms then
+        coroutine.yield()
+    end
+end
+
+function Descoberta:_linha_de_campo(c)
+    local linha = {tipo = "campo", dono = c.dono, campo = c.campo, tipo_valor = c.tipo_valor,
+                   desloc = hexa(c.desloc), comp_desloc = hexa(c.comp_desloc),
+                   mascara = c.mascara, valor = c.ultimo}
+    if not c.desloc then
+        linha.por_ponteiro = true
+    end
+    self:anotar(linha)
+end
+
+function Descoberta:_candidato(c)
+    if #self.candidatos >= self.teto_de_candidatos then
+        return
+    end
+    local caminho = c.dono .. "." .. c.campo
+    c.anotado = self.todos or bate(c.campo, self.padroes)
+    c.sinal = bate(caminho, self.sinais) and not bate(caminho, self.sinais_de_fora)
+    c.vida = NUMERO_DE_VIDA[c.tipo_valor] == true
+    if not (c.anotado or c.sinal or c.vida) then
+        return
+    end
+    c.ultimo = Descoberta.ler(c.raiz, c.passos)
+    if c.anotado then
+        self:_linha_de_campo(c)
+    end
+    self.candidatos[#self.candidatos + 1] = c
+end
+
+function Descoberta:_conteiner(base, d, conteiner, itens, aberto)
+    self:anotar({tipo = "conteiner", dono = base.dono, campo = base.campo, conteiner = conteiner,
+                 classe = d.estrutura and chamar(d.estrutura, "GetFullName") or d.classe,
+                 desloc = hexa(base.desloc), comp_desloc = hexa(base.comp_desloc),
+                 itens = itens, aberto = aberto})
+end
+
+function Descoberta:_itens(base, d, conteiner, nivel)
+    local interno = d.interno
+    local folha = interno and Descoberta.TIPOS[interno.classe]
+    local estrutura = interno and interno.classe == "StructProperty" and interno.estrutura
+    if (interno and not (folha or estrutura)) or (estrutura and self.fora[nome_de(estrutura)]) then
+        return
+    end
+    local valor = seguir(base.raiz, base.passos)
+    local n
+    if conteiner == "arranjo" then
+        n = chamar(valor, "GetArrayNum")
+    else
+        local ok = pcall(function()
+            local contados = 0
+            valor:ForEach(function() contados = contados + 1 end)
+            n = contados
+        end)
+        n = ok and n or nil
+    end
+    local aberto = n ~= nil and (folha ~= nil or estrutura ~= nil)
+    self:_conteiner(base, d, conteiner, n, aberto)
+    if not aberto then
+        return
+    end
+    local filhos = estrutura and Descoberta.propriedades_do_tipo(estrutura) or {}
+    for i = 1, math.min(n, self.teto_de_itens) do
+        local passo = conteiner == "arranjo" and i or {n = i}
+        local rotulo = conteiner == "arranjo" and ("[" .. i .. "]") or ("{" .. i .. "}")
+        local item = {raiz = base.raiz, dono = base.dono, comp_desloc = base.comp_desloc,
+                      passos = com(base.passos, passo), campo = base.campo .. rotulo}
+        if folha then
+            self:_candidato({raiz = item.raiz, dono = item.dono, campo = item.campo,
+                             passos = item.passos, tipo_valor = folha,
+                             comp_desloc = item.comp_desloc})
+        else
+            for _, filho in ipairs(filhos) do
+                self:_entrada({raiz = item.raiz, dono = item.dono, comp_desloc = item.comp_desloc,
+                               passos = com(item.passos, filho.nome),
+                               campo = item.campo .. "." .. filho.nome}, filho, nivel + 1)
             end
-            for chave, valor in pairs(extra or {}) do
-                linha[chave] = valor
-            end
-            linha.valor = Leitura.valor(objeto, {nome})
-            self:anotar(linha)
-            self.candidatos[#self.candidatos + 1] = {dono = dono, objeto = objeto, campo = nome}
         end
-    end)
+        self:_folego()
+    end
+end
+
+function Descoberta:_entrada(base, d, nivel)
+    local tipo = Descoberta.TIPOS[d.classe]
+    if tipo then
+        self:_candidato({raiz = base.raiz, dono = base.dono, campo = base.campo,
+                         passos = base.passos, tipo_valor = tipo, mascara = d.mascara,
+                         desloc = base.desloc, comp_desloc = base.comp_desloc})
+        return
+    end
+    if nivel > self.profundidade then
+        return
+    end
+    if d.classe == "StructProperty" and d.estrutura then
+        if self.fora[nome_de(d.estrutura)] then
+            return
+        end
+        local filhos = Descoberta.propriedades_do_tipo(d.estrutura)
+        self:_conteiner(base, d, "estrutura", #filhos, true)
+        for _, filho in ipairs(filhos) do
+            self:_entrada({raiz = base.raiz, dono = base.dono, comp_desloc = base.comp_desloc,
+                           passos = com(base.passos, filho.nome),
+                           campo = base.campo .. "." .. filho.nome,
+                           desloc = base.desloc and filho.desloc and base.desloc + filho.desloc},
+                          filho, nivel + 1)
+            self:_folego()
+        end
+    elseif d.classe == "ArrayProperty" then
+        self:_itens(base, d, "arranjo", nivel)
+    elseif d.classe == "MapProperty" then
+        self:_itens(base, d, "mapa", nivel)
+    end
+end
+
+function Descoberta:_objeto(objeto, dono, comp_desloc)
+    for _, d in ipairs(Descoberta.propriedades(objeto)) do
+        if not Leitura.vivo(objeto) then
+            return false
+        end
+        self:_entrada({raiz = objeto, dono = dono, campo = d.nome, passos = {d.nome},
+                       desloc = d.desloc, comp_desloc = comp_desloc}, d, 1)
+        self:_folego()
+    end
+    return true
 end
 
 function Descoberta:_componentes(personagem)
-    cada_propriedade(personagem, function(propriedade)
-        local nome = nome_de(propriedade)
-        if nome and nome_de(propriedade:GetClass()) == "ObjectProperty" then
-            local ok, valor = pcall(function() return personagem[nome] end)
+    for _, d in ipairs(Descoberta.propriedades(personagem)) do
+        if not Leitura.vivo(personagem) then
+            return false
+        end
+        if d.classe == "ObjectProperty" then
+            local ok, valor = pcall(function() return personagem[d.nome] end)
             local componente = ok and Leitura.vivo(valor) and select(2, pcall(function()
                 return valor:IsA("/Script/Engine.ActorComponent")
             end))
             if componente == true then
-                local desloc = hexa(propriedade:GetOffset_Internal())
-                self:anotar({tipo = "componente", campo = nome, desloc = desloc,
+                local desloc = hexa(d.desloc)
+                self:anotar({tipo = "componente", campo = d.nome, desloc = desloc,
                              classe = valor:GetClass():GetFullName()})
-                self:_campos(valor, "comp:" .. nome, {comp_desloc = desloc})
+                self:_objeto(valor, "comp:" .. d.nome, d.desloc)
             end
         end
-    end)
+        self:_folego()
+    end
+    return true
 end
 
 function Descoberta:_mundo(personagem)
@@ -155,8 +380,7 @@ end
 
 function Descoberta:_motor(personagem, controle, achar)
     local mundo = self:_mundo(personagem)
-    local ok = mundo ~= nil
-    local instancia = ok and Leitura.vivo(mundo) and mundo.OwningGameInstance or nil
+    local instancia = mundo and Leitura.vivo(mundo) and mundo.OwningGameInstance or nil
     local _, jogador = pcall(achar, "LocalPlayer")
     local objetos = {World = mundo, GameInstance = instancia, Player = jogador,
                      PlayerController = controle}
@@ -168,35 +392,162 @@ function Descoberta:_motor(personagem, controle, achar)
     end
 end
 
-function Descoberta:passo(achar)
+function Descoberta:_comecar(personagem, controle, achar, endereco)
+    self.personagem = endereco
+    self.candidatos, self.pendentes = {}, {}
+    self:anotar({tipo = "personagem", endereco = hexa(endereco),
+                 classe = personagem:GetClass():GetFullName()})
+    self:_motor(personagem, controle, achar)
+    if not (self:_objeto(personagem, "pawn") and self:_componentes(personagem)) then
+        self.personagem = nil
+    end
+end
+
+function Descoberta:_janela()
+    return math.max(self.janela_ms, 2 * self.duracao)
+end
+
+function Descoberta:_contar(c, de, para)
+    if c.evento == self.evento then
+        return
+    end
+    c.evento = self.evento
+    c.vezes = (c.vezes or 0) + 1
+    if c.vezes == 1 and not c.anotado then
+        self:_linha_de_campo(c)
+    end
+    self:anotar({tipo = "vida", dono = c.dono, campo = c.campo, caminho = c.dono .. "." .. c.campo,
+                 tipo_valor = c.tipo_valor, desloc = hexa(c.desloc),
+                 comp_desloc = hexa(c.comp_desloc), de = de, para = para, sinal = self.sinal,
+                 vezes = c.vezes, sem_dano = c.sem_dano or 0})
+    if c.vezes >= self.parar_com_a_vida and (c.sem_dano or 0) == 0 then
+        self.achada = c
+    end
+end
+
+function Descoberta:_dano(agora, c)
+    if agora > self.dano_ate then
+        self.evento = self.evento + 1
+        self.sinal = c.dono .. ":" .. c.campo
+    end
+    self.dano_ate = agora + self:_janela()
+    for _, p in ipairs(self.pendentes) do
+        if p.pendente and agora - p.pendente.em <= self:_janela() then
+            self:_contar(p, p.pendente.de, p.pendente.para)
+            p.pendente = nil
+        end
+    end
+end
+
+function Descoberta:_queda(agora, c, de, para)
+    if agora <= self.dano_ate then
+        self:_contar(c, de, para)
+    else
+        c.pendente = {de = de, para = para, em = agora}
+        self.pendentes[#self.pendentes + 1] = c
+    end
+end
+
+function Descoberta:_vencer_pendentes(agora)
+    local ficam = {}
+    for _, p in ipairs(self.pendentes) do
+        if p.pendente and agora - p.pendente.em > self:_janela() then
+            p.sem_dano = (p.sem_dano or 0) + 1
+            p.pendente = nil
+        elseif p.pendente then
+            ficam[#ficam + 1] = p
+        end
+    end
+    self.pendentes = ficam
+end
+
+function Descoberta:_rodada()
+    for _, c in ipairs(self.candidatos) do
+        local valor = Descoberta.ler(c.raiz, c.passos)
+        if valor ~= c.ultimo then
+            local antes = c.ultimo
+            c.ultimo = valor
+            local agora = self.relogio()
+            if c.anotado then
+                self:anotar({tipo = "mudou", dono = c.dono, campo = c.campo, valor = valor})
+            end
+            if c.sinal then
+                self:_dano(agora, c)
+            end
+            if c.vida and antes and valor and valor < antes then
+                self:_queda(agora, c, antes, valor)
+            end
+        end
+        self:_folego()
+    end
+    self:_vencer_pendentes(self.relogio())
+end
+
+function Descoberta:_volta(achar)
+    local comeco = self.relogio()
     local personagem, controle = Leitura.personagem(achar)
     if not personagem then
         return
     end
     local endereco = personagem:GetAddress()
     if endereco ~= self.personagem then
-        self.personagem = endereco
-        self.candidatos, self.ultimos = {}, {}
-        self:anotar({tipo = "personagem", endereco = hexa(endereco),
-                     classe = personagem:GetClass():GetFullName()})
-        self:_motor(personagem, controle, achar)
-        self:_campos(personagem, "pawn")
-        self:_componentes(personagem)
-        for _, candidato in ipairs(self.candidatos) do
-            self.ultimos[candidato] = Leitura.valor(candidato.objeto, {candidato.campo})
-        end
+        self:_comecar(personagem, controle, achar, endereco)
     else
         self:_mundo(personagem)
-        for _, candidato in ipairs(self.candidatos) do
-            local valor = Leitura.valor(candidato.objeto, {candidato.campo})
-            if valor ~= self.ultimos[candidato] then
-                self.ultimos[candidato] = valor
-                self:anotar({tipo = "mudou", dono = candidato.dono, campo = candidato.campo,
-                             valor = valor})
-            end
-        end
+        self:_rodada()
     end
+    self.duracao = self.relogio() - comeco
     self.arquivo:flush()
+end
+
+function Descoberta:encerrar(motivo, extra)
+    if self.fim then
+        return
+    end
+    self.fim = motivo
+    local linha = {tipo = "fim", motivo = motivo}
+    for chave, valor in pairs(extra or {}) do
+        linha[chave] = valor
+    end
+    self:anotar(linha)
+    self.arquivo:flush()
+    pcall(function() self.arquivo:close() end)
+    self.rotina = nil
+end
+
+function Descoberta:passo(achar)
+    if self.fim then
+        return false
+    end
+    local agora = self.relogio()
+    self.comeco = self.comeco or agora
+    if agora - self.comeco >= self.prazo_ms then
+        self:encerrar("prazo")
+        return false
+    end
+    if not self.rotina then
+        if self.proxima and agora < self.proxima then
+            return true
+        end
+        self.rotina = coroutine.create(function() self:_volta(achar) end)
+    end
+    self.inicio = agora
+    local ok, erro = coroutine.resume(self.rotina)
+    if not ok then
+        self.rotina = nil
+        self.proxima = agora + self.intervalo_ms
+        error(erro, 0)
+    end
+    if coroutine.status(self.rotina) == "dead" then
+        self.rotina = nil
+        self.proxima = agora + self.intervalo_ms
+    end
+    if self.achada then
+        local c = self.achada
+        self:encerrar("vida", {caminho = c.dono .. "." .. c.campo, vezes = c.vezes})
+        return false
+    end
+    return true
 end
 
 return Descoberta

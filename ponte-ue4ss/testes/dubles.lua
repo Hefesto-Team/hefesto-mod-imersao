@@ -6,25 +6,36 @@ local function fname(texto)
     return {ToString = function() return texto end}
 end
 
-function Dubles.propriedade(nome, classe, desloc, mascara)
-    return {
+function Dubles.propriedade(nome, classe, desloc, mascara, extra)
+    local propriedade = {
         GetFName = function() return fname(nome) end,
         GetClass = function() return {GetFName = function() return fname(classe) end} end,
         GetOffset_Internal = function() return desloc end,
         GetFieldMask = function() return mascara or 255 end,
     }
+    extra = extra or {}
+    if extra.estrutura then
+        propriedade.GetStruct = function() return extra.estrutura end
+    end
+    if extra.interno then
+        propriedade.GetInner = function() return extra.interno end
+    end
+    return propriedade
 end
 
 function Dubles.classe(nome_completo, propriedades, super)
     local classe = {propriedades = propriedades}
     function classe:IsValid() return true end
     function classe:GetFullName() return nome_completo end
+    function classe:GetFName() return fname(nome_completo:match("[%.%s/]([%w_]+)$") or nome_completo) end
     function classe:ForEachProperty(fazer)
-        for _, propriedade in ipairs(self.propriedades) do
-            if fazer(propriedade) == true then
-                return
+        local parou, i = false, 0
+        string.gsub(string.rep("x", #self.propriedades), "x", function()
+            i = i + 1
+            if not parou and fazer(self.propriedades[i]) == true then
+                parou = true
             end
-        end
+        end)
     end
     function classe:GetSuperStruct()
         return super or {IsValid = function() return false end}
@@ -42,6 +53,29 @@ function Dubles.objeto(endereco, classe, campos, opcoes)
     objeto.IsA = function(_, alvo) return (opcoes.tipos or {})[alvo] == true end
     objeto.GetWorld = function() return opcoes.mundo end
     return objeto
+end
+
+function Dubles.estrutura(campos)
+    local estrutura = campos or {}
+    estrutura.IsValid = function() return true end
+    return estrutura
+end
+
+function Dubles.arranjo(itens)
+    local arranjo = itens or {}
+    arranjo.IsValid = function() return true end
+    arranjo.GetArrayNum = function(self) return #self end
+    return arranjo
+end
+
+function Dubles.relogio_que_anda(inicio, passo)
+    local relogio = {agora = inicio or 0, passo = passo, chamadas = 0}
+    setmetatable(relogio, {__call = function(self)
+        self.chamadas = self.chamadas + 1
+        self.agora = self.agora + self.passo
+        return self.agora
+    end})
+    return relogio
 end
 
 function Dubles.morto()

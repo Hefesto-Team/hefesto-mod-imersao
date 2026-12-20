@@ -28,6 +28,25 @@ function Leitura.personagem(achar)
     return nil, controle
 end
 
+function Leitura.lembrar(achar, relogio, procurar_de_novo_ms, renovar_ms)
+    local guardados, quando = {}, {}
+    return function(nome)
+        local agora = relogio()
+        local guardado = guardados[nome]
+        local idade = quando[nome] and agora - quando[nome] or math.huge
+        if vivo(guardado) and idade < renovar_ms then
+            return guardado
+        end
+        if not vivo(guardado) and idade < procurar_de_novo_ms then
+            return nil
+        end
+        quando[nome] = agora
+        local ok, achado = pcall(achar, nome)
+        guardados[nome] = ok and vivo(achado) and achado or nil
+        return guardados[nome]
+    end
+end
+
 function Leitura.valor(objeto, caminho)
     local atual = objeto
     for i, nome in ipairs(caminho) do
