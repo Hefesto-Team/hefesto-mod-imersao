@@ -147,7 +147,9 @@ def test_o_estado_leva_as_linhas_no_teto_da_porta_e_os_presentes_da_receita() ->
         assert aceito["presentes"] == estado["presentes"]
         assert aceito["situacao"] == estado["situacao"] == {"estado": "esperando", "frase": None}
         assert [x["opcao"] for x in aceito["leituras"]] == [x["opcao"] for x in estado["leituras"]]
-    entradas = list(servidor.carregar_o_universal().secao("entradas"))
+    estilo = extensao.estilo_do_gatilho()
+    entradas = [ajustes.gatilho_do_estilo(n, estilo) if n in ajustes.LADOS_DO_IMPACTO else n
+                for n in servidor.carregar_o_universal().secao("entradas")]
     assert depois["presentes"] == ["som_no_corpo", "gatilhos_que_vibram", *entradas,
                                    "canal.haptica", "canal.motor", "canal.gatilho", "canal.luz",
                                    "canal.som", "canal.leds", "canal.mira"]

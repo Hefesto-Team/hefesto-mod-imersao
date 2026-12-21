@@ -44,7 +44,6 @@ NIVEL_PADRAO = 100
 NIVEL_DO_SOM_BAIXINHO = NIVEIS_DO_CONTROLE[1]
 FONTE_DO_SOM_BAIXINHO = "jogo"
 LADOS_DO_IMPACTO = ("tipo_do_l2", "tipo_do_r2")
-ESTILO_DO_GATILHO = "estilo_do_gatilho"
 ESTILOS_DO_GATILHO = tuple(PRESETS)
 CONTROLES_DO_CARTAO = (
     (CONTROLE_DA_FORCA, "Força", "A força de tudo o que este controle sente, vezes a Força geral"),

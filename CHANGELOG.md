@@ -15,12 +15,14 @@
 - A janela ganha os três selos no alto, Jogo, Memória e Universal: o selo Jogo é a chave do suporte próprio do jogo, a «Memória» sai da barra para o selo dela, e a Intensidade sobe para o lado dos selos. Pede o Hefesto 0.9.5.7.
 - A receita importada mostra o nome do arquivo e «Fora de uso» enquanto o Ajuste não está em «Sua receita»; importar não muda o Ajuste.
 - «Ver a tela» vira um cartão do que ele escuta, ligado pelo nome como os outros: os botões «Ver a tela» e «Parar de ver» saem, a leitura dele acende a figura enquanto a extensão vê, e trocar ou fechar o jogo o desliga.
+- O cartão «Impacto nos gatilhos» perde o Estilo próprio: mostra o L2 e o R2 do estilo escolhido no alto da janela (ou o do jogo, em «Pelo jogo»), e o «Testar» toca esse mesmo par.
 
 ### Decidido por delegação em 20/12/2026, a validar
 
 - A complementar aparece na faixa do alto como «Universal»: um rótulo próprio é texto novo na tela e espera o desenho.
 - A sua receita sem chave de jogo vence a complementar, como vence o universal.
 - Na complementar, a luz do dano e o lado na luz valem em todo estilo, e os Gatilhos que vibram (o motor, não o gatilho) seguem ligados.
+- O par do gatilho segue o Estilo da janela pelos presentes: a extensão publica só o par do estilo que vale, e a janela mostra esse par (D-2112-O-PAR-DO-GATILHO-SEGUE-O-ESTILO-DA-JANELA-PELOS-PRESENTES).
 
 ## 0.6.1 (13/12/2026)
 

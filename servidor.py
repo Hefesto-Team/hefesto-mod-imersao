@@ -655,7 +655,10 @@ class Extensao:
         sem = self._sem_no_corpo()
         corpo = [n for n in (ajustes.SOM_NO_CORPO, ajustes.GATILHOS_QUE_VIBRAM) if n not in sem]
         memoria = [PRESENTE_DA_MEMORIA] if self._le_a_memoria() or self.memoria_vale else []
-        nomes = [*memoria, *corpo, *presentes_da_receita(self.receita)]
+        estilo = self.estilo_do_gatilho()
+        nomes = [*memoria, *corpo, *(ajustes.gatilho_do_estilo(n, estilo)
+                                     if n in ajustes.LADOS_DO_IMPACTO else n
+                                     for n in presentes_da_receita(self.receita))]
         return list(dict.fromkeys(nomes))[:TETO_DOS_PRESENTES]
 
     def fechar_o_minuto(self) -> None:
@@ -919,10 +922,8 @@ class Extensao:
     def _tipos_do_teste(self, acao: str) -> dict[str, Any]:
         if ajustes.TESTES[acao] != ajustes.LADOS_DO_IMPACTO:
             return {}
-        mostrado = self.opcoes.get(ajustes.ESTILO_DO_GATILHO)
-        estilo = mostrado if mostrado in ajustes.ESTILOS_DO_GATILHO else estilos.GERAL
         return {lado: valor for lado, valor in ajustes.gatilhos_do_estilo(
-            self.opcoes, estilo).items() if valor is not None}
+            self.opcoes, self.estilo_do_gatilho()).items() if valor is not None}
 
     async def responder_o_teste(self, teste: Teste, para: str) -> None:
         try:
@@ -982,9 +983,12 @@ class Extensao:
         self.preset = estilos.preset(escolha, self.estilo_do_jogo)
         self.motor.estilo(*estilos.do_preset(self.preset))
 
+    def estilo_do_gatilho(self) -> str:
+        return estilos.preset(self.opcoes.get(estilos.OPCAO), self.estilo_do_jogo)
+
     def aplicar_o_gatilho(self) -> None:
-        estilo = estilos.preset(self.opcoes.get(estilos.OPCAO), self.estilo_do_jogo)
-        for lado, valor in ajustes.gatilhos_do_estilo(self.opcoes, estilo).items():
+        for lado, valor in ajustes.gatilhos_do_estilo(self.opcoes,
+                                                      self.estilo_do_gatilho()).items():
             if valor is None:
                 self.motor.opcoes.pop(lado, None)
             else:

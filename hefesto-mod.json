@@ -66,7 +66,9 @@
       "tipo": "importar",
       "formato": "json",
       "grupo": "Sentir",
-      "em_uso_com": {"receita": "Sua receita"},
+      "em_uso_com": {
+        "receita": "Sua receita"
+      },
       "cartao": "Este jogo"
     },
     {
@@ -611,30 +613,6 @@
       "cartao": "Susto"
     },
     {
-      "id": "estilo_do_gatilho",
-      "rotulo": "Estilo",
-      "tipo": "escolha",
-      "escolhas": [
-        "Terror",
-        "Tiro",
-        "Corrida",
-        "Luta",
-        "Aventura",
-        "Ritmo",
-        "Geral"
-      ],
-      "padrao": "Geral",
-      "grupo": "Efeitos",
-      "dica": "O L2 e o R2 de cada estilo de jogo",
-      "aparece_com": {
-        "@presente": [
-          "tipo_do_l2",
-          "tipo_do_r2"
-        ]
-      },
-      "cartao": "Impacto nos gatilhos"
-    },
-    {
       "id": "tipo_do_l2_terror",
       "rotulo": "L2",
       "tipo": "escolha",
@@ -653,7 +631,11 @@
       "grupo": "Efeitos",
       "dica": "O efeito do impacto no L2, no estilo Terror",
       "aparece_com": {
-        "estilo_do_gatilho": "Terror"
+        "estilo": [
+          "Terror",
+          "Pelo jogo"
+        ],
+        "@presente": "tipo_do_l2_terror"
       },
       "cartao": "Impacto nos gatilhos",
       "herda": {
@@ -689,7 +671,11 @@
       "grupo": "Efeitos",
       "dica": "O efeito do impacto no R2, no estilo Terror",
       "aparece_com": {
-        "estilo_do_gatilho": "Terror"
+        "estilo": [
+          "Terror",
+          "Pelo jogo"
+        ],
+        "@presente": "tipo_do_r2_terror"
       },
       "cartao": "Impacto nos gatilhos",
       "herda": {
@@ -725,7 +711,11 @@
       "grupo": "Efeitos",
       "dica": "O efeito do impacto no L2, no estilo Tiro",
       "aparece_com": {
-        "estilo_do_gatilho": "Tiro"
+        "estilo": [
+          "Tiro",
+          "Pelo jogo"
+        ],
+        "@presente": "tipo_do_l2_tiro"
       },
       "cartao": "Impacto nos gatilhos",
       "herda": {
@@ -761,7 +751,11 @@
       "grupo": "Efeitos",
       "dica": "O efeito do impacto no R2, no estilo Tiro",
       "aparece_com": {
-        "estilo_do_gatilho": "Tiro"
+        "estilo": [
+          "Tiro",
+          "Pelo jogo"
+        ],
+        "@presente": "tipo_do_r2_tiro"
       },
       "cartao": "Impacto nos gatilhos",
       "herda": {
@@ -797,7 +791,11 @@
       "grupo": "Efeitos",
       "dica": "O efeito do impacto no L2, no estilo Corrida",
       "aparece_com": {
-        "estilo_do_gatilho": "Corrida"
+        "estilo": [
+          "Corrida",
+          "Pelo jogo"
+        ],
+        "@presente": "tipo_do_l2_corrida"
       },
       "cartao": "Impacto nos gatilhos",
       "herda": {
@@ -833,7 +831,11 @@
       "grupo": "Efeitos",
       "dica": "O efeito do impacto no R2, no estilo Corrida",
       "aparece_com": {
-        "estilo_do_gatilho": "Corrida"
+        "estilo": [
+          "Corrida",
+          "Pelo jogo"
+        ],
+        "@presente": "tipo_do_r2_corrida"
       },
       "cartao": "Impacto nos gatilhos",
       "herda": {
@@ -869,7 +871,11 @@
       "grupo": "Efeitos",
       "dica": "O efeito do impacto no L2, no estilo Luta",
       "aparece_com": {
-        "estilo_do_gatilho": "Luta"
+        "estilo": [
+          "Luta",
+          "Pelo jogo"
+        ],
+        "@presente": "tipo_do_l2_luta"
       },
       "cartao": "Impacto nos gatilhos",
       "herda": {
@@ -905,7 +911,11 @@
       "grupo": "Efeitos",
       "dica": "O efeito do impacto no R2, no estilo Luta",
       "aparece_com": {
-        "estilo_do_gatilho": "Luta"
+        "estilo": [
+          "Luta",
+          "Pelo jogo"
+        ],
+        "@presente": "tipo_do_r2_luta"
       },
       "cartao": "Impacto nos gatilhos",
       "herda": {
@@ -941,7 +951,11 @@
       "grupo": "Efeitos",
       "dica": "O efeito do impacto no L2, no estilo Aventura",
       "aparece_com": {
-        "estilo_do_gatilho": "Aventura"
+        "estilo": [
+          "Aventura",
+          "Pelo jogo"
+        ],
+        "@presente": "tipo_do_l2_aventura"
       },
       "cartao": "Impacto nos gatilhos",
       "herda": {
@@ -977,7 +991,11 @@
       "grupo": "Efeitos",
       "dica": "O efeito do impacto no R2, no estilo Aventura",
       "aparece_com": {
-        "estilo_do_gatilho": "Aventura"
+        "estilo": [
+          "Aventura",
+          "Pelo jogo"
+        ],
+        "@presente": "tipo_do_r2_aventura"
       },
       "cartao": "Impacto nos gatilhos",
       "herda": {
@@ -1013,7 +1031,11 @@
       "grupo": "Efeitos",
       "dica": "O efeito do impacto no L2, no estilo Ritmo",
       "aparece_com": {
-        "estilo_do_gatilho": "Ritmo"
+        "estilo": [
+          "Ritmo",
+          "Pelo jogo"
+        ],
+        "@presente": "tipo_do_l2_ritmo"
       },
       "cartao": "Impacto nos gatilhos",
       "herda": {
@@ -1049,7 +1071,11 @@
       "grupo": "Efeitos",
       "dica": "O efeito do impacto no R2, no estilo Ritmo",
       "aparece_com": {
-        "estilo_do_gatilho": "Ritmo"
+        "estilo": [
+          "Ritmo",
+          "Pelo jogo"
+        ],
+        "@presente": "tipo_do_r2_ritmo"
       },
       "cartao": "Impacto nos gatilhos",
       "herda": {
@@ -1085,7 +1111,11 @@
       "grupo": "Efeitos",
       "dica": "O efeito do impacto no L2, no estilo Geral",
       "aparece_com": {
-        "estilo_do_gatilho": "Geral"
+        "estilo": [
+          "Geral",
+          "Pelo jogo"
+        ],
+        "@presente": "tipo_do_l2_geral"
       },
       "cartao": "Impacto nos gatilhos",
       "herda": {
@@ -1121,7 +1151,11 @@
       "grupo": "Efeitos",
       "dica": "O efeito do impacto no R2, no estilo Geral",
       "aparece_com": {
-        "estilo_do_gatilho": "Geral"
+        "estilo": [
+          "Geral",
+          "Pelo jogo"
+        ],
+        "@presente": "tipo_do_r2_geral"
       },
       "cartao": "Impacto nos gatilhos",
       "herda": {

@@ -160,11 +160,22 @@ def test_o_estilo_escolhido_a_mao_vence_o_do_jogo_no_universal(tmp_path: Path, e
                for ligados in _ligados(porta).values())
 
 
-def test_o_estilo_que_o_cartao_mostra_nao_manda_no_motor(tmp_path: Path) -> None:
-    opcoes = {**_com_a_tabela(), ajustes.ESTILO_DO_GATILHO: estilos.TERROR}
-    extensao, porta = _extensao(tmp_path, opcoes, "fps")
+@pytest.mark.parametrize(("escolha", "do_jogo", "par"), [
+    (estilos.TERROR, "fps", TABELA[estilos.TERROR]),
+    (estilos.PELO_JOGO, "fps", TABELA[estilos.TIRO]),
+])
+def test_o_cartao_publica_o_par_do_estilo_da_janela_e_nao_um_estilo_proprio(
+        tmp_path: Path, escolha: str, do_jogo: str, par: tuple[str, str]) -> None:
+    extensao, porta = _extensao(tmp_path, {**_com_a_tabela(), estilos.OPCAO: escolha}, do_jogo)
+    estilo = extensao.estilo_do_gatilho()
+    presentes = extensao.presentes()
+    assert {ajustes.gatilho_do_estilo(lado, estilo) for lado in ajustes.LADOS_DO_IMPACTO} <= set(
+        presentes), (escolha, presentes)
+    assert not set(ajustes.LADOS_DO_IMPACTO) & set(presentes)
+    assert tuple(extensao.opcoes[ajustes.gatilho_do_estilo(lado, estilo)]
+                 for lado in ajustes.LADOS_DO_IMPACTO) == par
     _correr(extensao, porta, 5200, _golpes())
-    assert all(ligados == {("esquerdo", _modo("Disparo")), ("direito", _modo("Metralhadora"))}
+    assert all(ligados == {("esquerdo", _modo(par[0])), ("direito", _modo(par[1]))}
                for ligados in _ligados(porta).values())
 
 
@@ -178,14 +189,17 @@ def test_o_jogo_que_troca_de_estilo_troca_o_par_no_tique_seguinte(tmp_path: Path
                for ligados in _ligados(porta).values())
 
 
-def test_o_testar_toca_o_par_que_o_cartao_mostra(tmp_path: Path) -> None:
-    opcoes = {**_com_a_tabela(), ajustes.ESTILO_DO_GATILHO: estilos.LUTA}
+@pytest.mark.parametrize(("escolha", "par"), [(estilos.LUTA, TABELA[estilos.LUTA]),
+                                             (estilos.PELO_JOGO, TABELA[estilos.TIRO])])
+def test_o_testar_toca_o_par_que_o_cartao_mostra(tmp_path: Path, escolha: str,
+                                                 par: tuple[str, str]) -> None:
+    opcoes = {**_com_a_tabela(), estilos.OPCAO: escolha}
     extensao, porta = _extensao(tmp_path, opcoes, "fps")
     asyncio.run(extensao.ao_evento({"method": "evento", "params": {
         "topico": "extensao.acao", "nome": "extensao.acao", "uniq": None,
         "dados": {"mod": "imersao", "acao": "testar_gatilhos", "alvo": None}}}))  # (noqa-acento)
     _correr(extensao, porta, 1500, [])
-    assert all(ligados == {("esquerdo", _modo("Galope")), ("direito", _modo("Arco"))}
+    assert all(ligados == {("esquerdo", _modo(par[0])), ("direito", _modo(par[1]))}
                for ligados in _ligados(porta).values())
 
 
@@ -212,18 +226,17 @@ def test_sem_a_escolha_do_estilo_vale_o_padrao_da_receita(tmp_path: Path) -> Non
                for ligados in _ligados(porta).values())
 
 
-def test_o_cartao_tem_o_estilo_e_um_par_por_estilo_com_o_padrao_do_universal() -> None:
+def test_o_cartao_tem_um_par_por_estilo_com_o_padrao_do_universal_e_sem_estilo_proprio() -> None:
     universal = servidor.carregar_o_universal().secao("entradas")
     opcoes = {o["id"]: o for o in MANIFESTO["opcoes"]}  # (noqa-acento)
-    seletor = opcoes[ajustes.ESTILO_DO_GATILHO]
-    assert seletor["escolhas"] == list(estilos.PRESETS) == list(ajustes.ESTILOS_DO_GATILHO)
-    assert seletor["padrao"] == estilos.GERAL  # (noqa-acento)
-    assert seletor["cartao"] == "Impacto nos gatilhos"
+    assert "estilo_do_gatilho" not in opcoes
     assert not set(ajustes.LADOS_DO_IMPACTO) & set(opcoes)
     for estilo in estilos.PRESETS:
         for lado in ajustes.LADOS_DO_IMPACTO:
-            opcao = opcoes[ajustes.gatilho_do_estilo(lado, estilo)]
-            assert opcao["aparece_com"] == {ajustes.ESTILO_DO_GATILHO: estilo}
+            ident = ajustes.gatilho_do_estilo(lado, estilo)
+            opcao = opcoes[ident]
+            assert opcao["aparece_com"] == {estilos.OPCAO: [estilo, estilos.PELO_JOGO],
+                                            "@presente": ident}
             assert opcao["escolhas"] == universal[lado]["escolhas"]
             assert opcao["padrao"] == universal[lado]["padrao"]  # (noqa-acento)
             assert opcao["cartao"] == "Impacto nos gatilhos"
@@ -231,20 +244,24 @@ def test_o_cartao_tem_o_estilo_e_um_par_por_estilo_com_o_padrao_do_universal() -
                                              for e in opcao["escolhas"]}}
 
 
-def test_a_janela_mostra_so_o_par_do_estilo_escolhido() -> None:
+def test_a_janela_mostra_so_o_par_do_estilo_da_janela() -> None:
     hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
     janela = pytest.importorskip("hefesto_dualsense4unix.mods.opcoes")
     manifesto = manifesto_pelo_hefesto(hefesto)
     valores = {o.id: janela.padrao_de(o) for o in manifesto.opcoes}
-    presentes = ["tipo_do_l2", "tipo_do_r2", "impacto_nos_gatilhos"]
+
+    def par(estilo: str) -> set[str]:
+        return {ajustes.gatilho_do_estilo(lado, estilo) for lado in ajustes.LADOS_DO_IMPACTO}
+
     for estilo in estilos.PRESETS:
-        aparecem = janela.aparecem(manifesto, {**valores, ajustes.ESTILO_DO_GATILHO: estilo},
-                                   presentes)
-        do_cartao = {o for o in aparecem if o.startswith(ajustes.LADOS_DO_IMPACTO)}
-        assert do_cartao == {ajustes.gatilho_do_estilo(lado, estilo)
-                             for lado in ajustes.LADOS_DO_IMPACTO}
+        for escolha in (estilo, estilos.PELO_JOGO):
+            aparecem = janela.aparecem(manifesto, {**valores, estilos.OPCAO: escolha},
+                                       [*par(estilo), "impacto_nos_gatilhos"])
+            assert {o for o in aparecem if o.startswith(ajustes.LADOS_DO_IMPACTO)} == par(estilo)
+    outro = janela.aparecem(manifesto, {**valores, estilos.OPCAO: estilos.TERROR},
+                            [*par(estilos.TIRO), "impacto_nos_gatilhos"])
+    assert not {o for o in outro if o.startswith(ajustes.LADOS_DO_IMPACTO)}
     escondidos = janela.aparecem(manifesto, valores, ["impacto_nos_gatilhos"])
-    assert ajustes.ESTILO_DO_GATILHO not in escondidos
     assert not {o for o in escondidos if o.startswith("tipo_do_l2")}
 
 
@@ -258,9 +275,8 @@ def _arvore_da_extensao(destino: Path, manifesto: dict[str, Any]) -> Path:
 
 def _a_de_antes() -> dict[str, Any]:
     universal = servidor.carregar_o_universal().secao("entradas")
-    novas = {ajustes.ESTILO_DO_GATILHO} | {ajustes.gatilho_do_estilo(lado, estilo)
-                                          for estilo in estilos.PRESETS
-                                          for lado in ajustes.LADOS_DO_IMPACTO}
+    novas = {ajustes.gatilho_do_estilo(lado, estilo) for estilo in estilos.PRESETS
+             for lado in ajustes.LADOS_DO_IMPACTO}
     de_antes = [o for o in MANIFESTO["opcoes"] if o["id"] not in novas]  # (noqa-acento)
     de_antes += [{"id": lado, "rotulo": lado[-2:].upper(), "tipo": "escolha",
                   "escolhas": universal[lado]["escolhas"],

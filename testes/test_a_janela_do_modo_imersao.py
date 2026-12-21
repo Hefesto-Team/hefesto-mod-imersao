@@ -198,8 +198,7 @@ SO_COM_O_ARCO = {"forca_da_corda"}
 def test_toda_receita_de_fabrica_le_as_abas_efeitos_e_susto_com_o_padrao_da_janela(
         arquivo: Any) -> None:
     efeitos = {i: o for i, o in _opcoes().items()
-               if o["grupo"] == "Efeitos" and not i.startswith("tipo_") and i not in ajustes.CANAIS
-               and i != ajustes.ESTILO_DO_GATILHO}
+               if o["grupo"] == "Efeitos" and not i.startswith("tipo_") and i not in ajustes.CANAIS}
     declaradas = ler_receita(arquivo.read_bytes()).secao("entradas")
     fora = {"peso_da_mira"} if arquivo.stem == "universal" else SO_NO_UNIVERSAL
     fora |= set() if "tipo_da_corda" in declaradas else SO_COM_O_ARCO
@@ -484,7 +483,7 @@ def test_cada_efeito_e_um_cartao_com_o_tipo_dele_e_a_janela_pede_a_faixa_do_alto
             cartoes.setdefault(o["cartao"], []).append(o["id"])
     assert cartoes["Coração"] == ["coracao", "tipo_do_coracao"]
     assert cartoes["Impacto nos gatilhos"] == [
-        "impacto_nos_gatilhos", ajustes.ESTILO_DO_GATILHO,
+        "impacto_nos_gatilhos",
         *(ajustes.gatilho_do_estilo(lado, e) for e in ajustes.ESTILOS_DO_GATILHO
           for lado in ajustes.LADOS_DO_IMPACTO), "tipo_do_r2_ao_puxar"]
     assert cartoes["Susto"][:2] == ["susto_no_alto_falante", "susto_no_tato"]
