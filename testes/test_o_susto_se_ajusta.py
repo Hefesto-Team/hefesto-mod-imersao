@@ -164,6 +164,13 @@ def _acao(acao: str) -> dict[str, Any]:
                                                                    "alvo": None}}}
 
 
+def _tela(valor: bool) -> dict[str, Any]:
+    return {"method": "evento", "params": {"topico": "extensao.opcao", "nome": "extensao.opcao",
+                                           "uniq": None, "dados": {"mod": "imersao",
+                                                                   "id": ajustes.SENTIDO_DA_TELA,
+                                                                   "valor": valor}}}
+
+
 def _jogo(jogo: str | None) -> dict[str, Any]:
     return {"method": "evento", "params": {"topico": "perfil.jogo", "nome": "perfil.trocou",
                                            "uniq": None, "dados": {"jogo": jogo}}}
@@ -178,7 +185,11 @@ def _extensao(porta: PortaDaTela, dados: Path) -> servidor.Extensao:
     return servidor.Extensao(porta, servidor.carregar_o_universal(), None, dados)  # type: ignore[arg-type]
 
 
-def test_sem_o_clique_nada_assina_a_tela_e_com_ele_um_ate_o_segundo_clique(tmp_path: Path) -> None:
+def _nivel_da_tela(extensao: servidor.Extensao) -> int | None:
+    return next(x.get("nivel") for x in extensao.leituras() if x["opcao"] == ajustes.SENTIDO_DA_TELA)
+
+
+def test_sem_a_chave_nada_assina_a_tela_e_com_ela_um_ate_desligar(tmp_path: Path) -> None:
     porta = PortaDaTela()
 
     async def corpo() -> None:
@@ -186,16 +197,21 @@ def test_sem_o_clique_nada_assina_a_tela_e_com_ele_um_ate_o_segundo_clique(tmp_p
         await extensao.atualizar_os_controles()
         await extensao.assinar()
         assert porta.conta("tela.ver") == 0 and "jogo.tela" not in porta.assinados
-        await extensao.ao_evento(_acao(ajustes.ACAO_DE_VER_A_TELA))
+        assert _nivel_da_tela(extensao) == 0
+        await extensao.ao_evento(_tela(True))
         assert porta.conta("tela.ver") == 1 and porta.assinou_a_tela() == 1
         assert extensao.motor.opcoes[ajustes.SENTIDO_DA_TELA] is True
         assert _linha_da_tela(extensao) == servidor.TELA_VENDO
         assert "tela" in extensao.sentidos_lendo()
-        await extensao.ao_evento(_acao(ajustes.ACAO_DE_VER_A_TELA))
+        assert _nivel_da_tela(extensao) == 100, "a leitura acende o cartão Ver a tela"
+        await extensao.ao_evento(_tela(True))
+        assert porta.conta("tela.ver") == 1, "ligar de novo não abre outra captura"
+        await extensao.ao_evento(_tela(False))
+        assert _nivel_da_tela(extensao) == 0
         assert porta.conta("tela.parar") == 1 and "jogo.tela" not in porta.assinados
         assert extensao.motor.opcoes[ajustes.SENTIDO_DA_TELA] is False
         assert _linha_da_tela(extensao) is None
-        await extensao.ao_evento(_acao(ajustes.ACAO_DE_PARAR_DE_VER))
+        await extensao.ao_evento(_tela(False))
         assert porta.conta("tela.parar") == 1
 
     asyncio.run(corpo())
@@ -209,11 +225,15 @@ def test_o_jogo_que_fecha_para_de_ver_a_tela(tmp_path: Path) -> None:
     async def corpo() -> None:
         extensao = _extensao(porta, tmp_path)
         await extensao.ao_evento(_jogo("steam_app_1"))
-        await extensao.ao_evento(_acao(ajustes.ACAO_DE_VER_A_TELA))
+        await extensao.ao_evento(_tela(True))
         assert "jogo.tela" in porta.assinados
-        await extensao.ao_evento(_jogo(None))
+        await extensao.ao_evento(_jogo("steam_app_2"))
         assert "jogo.tela" not in porta.assinados and porta.conta("tela.parar") == 1
-        assert not extensao.vendo
+        assert not extensao.vendo, "trocar de jogo desliga a tela"
+        await extensao.ao_evento(_tela(True))
+        await extensao.ao_evento(_jogo(None))
+        assert "jogo.tela" not in porta.assinados and porta.conta("tela.parar") == 2
+        assert not extensao.vendo and _nivel_da_tela(extensao) == 0
 
     asyncio.run(corpo())
 
@@ -225,11 +245,11 @@ def test_o_hefesto_sem_tela_ver_vira_a_linha_da_tela_e_nunca_assina_nem_repete(
     async def corpo() -> None:
         extensao = _extensao(porta, tmp_path)
         for _ in range(3):
-            await extensao.ao_evento(_acao(ajustes.ACAO_DE_VER_A_TELA))
+            await extensao.ao_evento(_tela(True))
         assert _linha_da_tela(extensao) == servidor.TELA_SEM_O_PEDIDO
         assert not extensao.vendo and extensao.motor.opcoes[ajustes.SENTIDO_DA_TELA] is False
         await asyncio.sleep(0.2)
-        await extensao.ao_evento(_acao(ajustes.ACAO_DE_PARAR_DE_VER))
+        await extensao.ao_evento(_tela(False))
         assert _linha_da_tela(extensao) is None
 
     asyncio.run(corpo())
@@ -258,7 +278,7 @@ def test_o_tela_ver_e_um_so_para_a_mesa_inteira(tmp_path: Path) -> None:
     async def corpo() -> None:
         extensao = _extensao(porta, tmp_path)
         await extensao.atualizar_os_controles()
-        await extensao.ao_evento(_acao(ajustes.ACAO_DE_VER_A_TELA))
+        await extensao.ao_evento(_tela(True))
         assert len(extensao.controles) == 4
 
     asyncio.run(corpo())

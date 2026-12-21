@@ -95,8 +95,7 @@ def test_as_abas_seguem_a_ordem_do_desenho_e_o_hefesto_aceita_a_janela() -> None
     do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
     lido = manifesto_pelo_hefesto(do_hefesto)
     assert [o.id for o in lido.opcoes] == [o["id"] for o in manifesto["opcoes"]]
-    assert [a.id for a in lido.acoes] == [ajustes.ACAO_DE_VER_A_TELA, ajustes.ACAO_DE_PARAR_DE_VER,
-                                          *ajustes.TESTES]
+    assert [a.id for a in lido.acoes] == [*ajustes.TESTES]
 
 
 def test_cada_ajuste_da_extensao_e_uma_opcao_da_janela_com_o_mesmo_padrao() -> None:
@@ -108,10 +107,9 @@ def test_cada_ajuste_da_extensao_e_uma_opcao_da_janela_com_o_mesmo_padrao() -> N
         "Ajuste", [ajustes.AUTOMATICO, ajustes.SEMPRE_O_UNIVERSAL, ajustes.SUA_RECEITA],
         ajustes.AUTOMATICO)
     assert opcoes[ajustes.FORCA]["rotulo"] == "Intensidade"
-    assert ajustes.SENTIDO_DA_TELA not in opcoes
+    assert (opcoes[ajustes.SENTIDO_DA_TELA]["canal"], opcoes[ajustes.SENTIDO_DA_TELA]["rotulo"]) == (
+        "tela", "Ver a tela")
     for ident, (_, padrao) in ajustes.SENTIDOS.items():
-        if ident == ajustes.SENTIDO_DA_TELA:
-            continue
         assert (opcoes[ident]["grupo"], opcoes[ident]["cartao"], opcoes[ident]["padrao"]) == (
             "Sentir", "O que ele escuta", padrao)
     for ident in ajustes.CANAIS:

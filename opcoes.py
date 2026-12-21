@@ -13,8 +13,6 @@ from receita.estilos import PRESETS
 ARQUIVO_DAS_OPCOES = "opcoes.json"
 ARQUIVO_DOS_CONTROLES = "controles.json"
 ACAO_DE_LIGAR = "ligar"
-ACAO_DE_VER_A_TELA = "ver_a_tela"
-ACAO_DE_PARAR_DE_VER = "parar_de_ver"
 SENTIDO_DA_TELA = "sentido_tela"
 TESTES: dict[str, tuple[str, ...]] = {
     "testar_coracao": ("tipo_do_coracao",),

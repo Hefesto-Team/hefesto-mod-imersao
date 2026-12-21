@@ -721,6 +721,7 @@ class Extensao:
         saida: list[dict[str, Any]] = []
         for ident, (_topicos, padrao) in ajustes.SENTIDOS.items():
             if ident == ajustes.SENTIDO_DA_TELA:
+                saida.append(self._leitura_da_tela())
                 continue
             nomes = {nome for nome, opcao in OPCAO_DO_SENTIDO.items() if opcao == ident}
             lidos = [n for n, s in sentidos.items() if nome_do_sentido(s["de"]) in nomes]
@@ -735,6 +736,11 @@ class Extensao:
             else:
                 saida.append({"opcao": ident, "nivel": self._ouvido_agora(FONTES_DA_LEITURA[ident])})
         return saida
+
+    def _leitura_da_tela(self) -> dict[str, Any]:
+        if self.tela in (TELA_SEM_O_PEDIDO, TELA_RECUSADA):
+            return {"opcao": ajustes.SENTIDO_DA_TELA, "nivel": 0, "frase": self.tela, "cego": True}
+        return {"opcao": ajustes.SENTIDO_DA_TELA, "nivel": 100 if self.vendo else 0}
 
     def _ouvido_agora(self, topicos: tuple[str, ...]) -> int:
         agora = self.relogio()
@@ -931,7 +937,6 @@ class Extensao:
 
     async def ver_a_tela(self) -> None:
         if self.vendo:
-            await self.parar_de_ver()
             return
         try:
             await self.porta.pedir("tela.ver", self.receita.pedido_do_topico("jogo.tela"))
@@ -1059,8 +1064,9 @@ class Extensao:
             await self.publicar_se_mudou()
         elif topico == "extensao.opcao" and isinstance(dados, dict):
             ident, valor = dados.get("id"), dados.get("valor")
-            if (isinstance(ident, str) and ident != ajustes.SENTIDO_DA_TELA
-                    and isinstance(valor, (bool, int, float, str))):
+            if ident == ajustes.SENTIDO_DA_TELA and isinstance(valor, bool):
+                await (self.ver_a_tela() if valor else self.parar_de_ver())
+            elif isinstance(ident, str) and isinstance(valor, (bool, int, float, str)):
                 self.motor.opcoes[ident] = valor
                 if ident == estilos.OPCAO:
                     self.opcoes = {**self.opcoes, ident: valor}
@@ -1085,12 +1091,6 @@ class Extensao:
                                          self.ao_cair)
                 self.respondendo.add(tarefa)
                 tarefa.add_done_callback(self.respondendo.discard)
-        elif (topico == "extensao.acao" and isinstance(dados, dict)
-              and dados.get("acao") == ajustes.ACAO_DE_VER_A_TELA):  # (noqa-acento)
-            await self.ver_a_tela()
-        elif (topico == "extensao.acao" and isinstance(dados, dict)
-              and dados.get("acao") == ajustes.ACAO_DE_PARAR_DE_VER):  # (noqa-acento)
-            await self.parar_de_ver()
         if topico == "jogo.memoria" and not self.memoria_vale:
             return True
         if isinstance(topico, str) and isinstance(dados, dict):

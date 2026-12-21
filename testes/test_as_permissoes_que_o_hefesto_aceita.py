@@ -123,10 +123,10 @@ def test_a_porta_assina_o_jogo_som_e_o_estalo_vibra_o_lado_e_a_tela_espera_o_cli
         await asyncio.sleep(3 * servidor.RELE_AS_OPCOES_S)
         assert "jogo.tela" not in porta.assinados and not porta.de("tela.ver")
         await extensao.ao_evento({"method": "evento", "params": {
-            "topico": "extensao.acao", "dados": {"acao": "ver_a_tela"}}})
+            "topico": "extensao.opcao", "dados": {"id": "sentido_tela", "valor": True}}})
         await ate(lambda: "jogo.tela" in porta.assinados)
         await extensao.ao_evento({"method": "evento", "params": {
-            "topico": "extensao.acao", "dados": {"acao": "parar_de_ver"}}})
+            "topico": "extensao.opcao", "dados": {"id": "sentido_tela", "valor": False}}})
         await ate(lambda: "jogo.tela" not in porta.assinados)
         assert porta.metodos.count("tela.ver") == porta.metodos.count("tela.parar") == 1
 
@@ -164,7 +164,7 @@ def test_a_extensao_que_sai_vendo_a_tela_manda_o_tela_parar(
             await ate(lambda: bool(extensoes))
             extensao = extensoes[0]
             await extensao.ao_evento({"method": "evento", "params": {
-                "topico": "extensao.acao", "dados": {"acao": "ver_a_tela"}}})
+                "topico": "extensao.opcao", "dados": {"id": "sentido_tela", "valor": True}}})
             await ate(lambda: "jogo.tela" in porta.assinados)
             assert "tela.parar" not in porta.metodos
             await extensao.porta.eventos.put({"method": "porta.fechou"})

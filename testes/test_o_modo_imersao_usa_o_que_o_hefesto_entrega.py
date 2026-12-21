@@ -136,7 +136,7 @@ def test_o_estado_leva_as_linhas_no_teto_da_porta_e_os_presentes_da_receita() ->
     assert _linha(depois, "Lendo") is None and _linha(depois, "Último efeito") is None
     assert [(x["opcao"], x.get("nivel"), x.get("cego", False)) for x in depois["leituras"]] == [
         (i, None if i == "sentido_parado" else 0, False)
-        for i in ajustes.SENTIDOS if i != ajustes.SENTIDO_DA_TELA]
+        for i in ajustes.SENTIDOS]
     for estado in (depois,):
         assert len(estado["linhas"]) <= servidor.TETO_DAS_LINHAS
         assert all(len(linha["rotulo"]) <= servidor.TETO_DO_ROTULO

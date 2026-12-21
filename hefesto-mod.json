@@ -171,6 +171,16 @@
       "cartao": "O que ele escuta"
     },
     {
+      "id": "sentido_tela",
+      "rotulo": "Ver a tela",
+      "tipo": "ligado",
+      "padrao": false,
+      "grupo": "Sentir",
+      "dica": "Lê a tela do jogo enquanto o jogo está aberto",
+      "canal": "tela",
+      "cartao": "O que ele escuta"
+    },
+    {
       "id": "canal_haptica",
       "rotulo": "Vibração fina",
       "tipo": "ligado",
@@ -1255,19 +1265,6 @@
     "Controles"
   ],
   "acoes": [
-    {
-      "id": "ver_a_tela",
-      "rotulo": "Ver a tela",
-      "grupo": "Sentir",
-      "icone": "ligar",
-      "cartao": "O que ele escuta"
-    },
-    {
-      "id": "parar_de_ver",
-      "rotulo": "Parar de ver",
-      "grupo": "Sentir",
-      "cartao": "O que ele escuta"
-    },
     {
       "id": "testar_coracao",
       "rotulo": "Testar",
