@@ -93,12 +93,14 @@ def test_cada_cartao_pela_cor_leva_a_forca_e_o_volume_lado_a_lado(tmp_path: Path
     aparelhos = porta.estados[-1]["aparelhos"]
     assert [a["nome"] for a in aparelhos] == [
         f"{c['cor']} · {c['transporte'].upper()}" for c in MESA_MISTA]
+    assert [a["jogador"] for a in aparelhos] == [c["jogador"] for c in MESA_MISTA]
     for aparelho in aparelhos:
         assert [(c["id"], c["rotulo"], c["tipo"], c["valor"]) for c in aparelho["controles"]] == [
-            ("forca", "Força", "escolha", "100"), ("volume", "Volume", "escolha", "100"),
+            ("forca", "Força", "deslizante", 100), ("volume", "Volume", "deslizante", 100),
             (ajustes.CONTROLE_DO_IMPACTO, "Impacto nos gatilhos", "chave", True)]
-        assert all(len(c["rotulo"]) <= 6 and c["dica"] for c in aparelho["controles"]
-                   if c["tipo"] == "escolha")
+        for c in aparelho["controles"][:2]:
+            assert (c["minimo"], c["maximo"], c["passo"], c["unidade"]) == (0, 100, 25, "%")
+            assert len(c["rotulo"]) <= 6 and c["dica"] and "opcoes" not in c
     do_hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.porta")
     manifesto = manifesto_pelo_hefesto(
         pytest.importorskip("hefesto_dualsense4unix.mods.manifesto"))
@@ -106,6 +108,20 @@ def test_cada_cartao_pela_cor_leva_a_forca_e_o_volume_lado_a_lado(tmp_path: Path
     validado = do_hefesto.estado_dos_acessorios("imersao", porta.estados[-1],
                                                 acoes_dos_aparelhos=frozenset({"ligar"}))
     assert len(validado["aparelhos"]) == 4
+    assert [a["jogador"] for a in validado["aparelhos"]] == [1, 2, 3, 4]
+    assert [c["valor"] for c in validado["aparelhos"][0]["controles"]] == [100, 100, True]
+
+
+@pytest.mark.parametrize(("pedido", "guardado"), [
+    ("75", 75), (75, 75), (50.0, 50), (60, 50), (63, 75), (0, 0), (100, 100)])
+def test_o_deslizante_do_cartao_guarda_o_nivel_mais_perto(pedido: Any, guardado: int) -> None:
+    assert ajustes.ajustar_o_nivel({}, "volume", "jogador-2", pedido) == {
+        "volume": {"jogador-2": guardado}}
+
+
+@pytest.mark.parametrize("pedido", [-1, 101, True, "muito", None, float("nan")])
+def test_o_deslizante_fora_da_faixa_nao_muda_o_nivel(pedido: Any) -> None:
+    assert ajustes.ajustar_o_nivel({}, "forca", "jogador-1", pedido) == {}
 
 
 def test_a_forca_e_o_volume_de_cada_controle_valem_juntos_sem_uma_anular_a_outra(
@@ -149,14 +165,14 @@ def test_o_nivel_fica_guardado_com_os_calados_e_o_torto_nao_muda_nada(tmp_path: 
     porta = PortaDaMesa(MESA_MISTA)
     extensao = _extensao(porta, tmp_path, [
         ("forca", "jogador-2", "75"), ("ligar", "jogador-3", "x"),
-        ("forca", "jogador-2", "33"), ("volume", "jogador-1", "muito"),
+        ("forca", "jogador-2", "130"), ("volume", "jogador-1", "muito"),
         ("volume", "aa:bb:cc:00:00:01", "50"), ("brilho", "jogador-1", "50")])
     asyncio.run(extensao.sentir("jogador-3", False))
     de_novo = _extensao(PortaDaMesa(MESA_MISTA), tmp_path)
     assert de_novo.niveis == {"forca": {"jogador-2": 75}, "volume": {}}
     assert de_novo.calados == frozenset({"jogador-3"})
     cartao = next(a for a in de_novo.aparelhos() if a["id"] == "jogador-2")
-    assert [c["valor"] for c in cartao["controles"]] == ["75", "100", True]
+    assert [c["valor"] for c in cartao["controles"]] == [75, 100, True]
     assert all("aa:bb" not in json.dumps(a) for a in de_novo.aparelhos())
 
 

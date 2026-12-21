@@ -384,8 +384,8 @@ def test_cada_controle_conectado_e_um_cartao_da_aba_controles_com_a_chave_e_sem_
     extensao, porta = _com_os_controles(tmp_path)
     assert [{k: v for k, v in a.items() if k != "controles"}
             for a in porta.estados()[-1]["aparelhos"]] == [
-        {"id": "jogador-1", "nome": "Jogador 1", "ligado": True},
-        {"id": "jogador-2", "nome": "Jogador 2", "ligado": True},
+        {"id": "jogador-1", "nome": "Jogador 1", "jogador": 1, "ligado": True},
+        {"id": "jogador-2", "nome": "Jogador 2", "jogador": 2, "ligado": True},
         {"id": "controle-3", "nome": "Jogador 3", "ligado": True}]
     assert not any(u in json.dumps(porta.estados()) for u in (UM, DOIS, TRES))
     assert extensao.motor.calados == frozenset()

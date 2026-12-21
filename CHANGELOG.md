@@ -16,6 +16,7 @@
 - A receita importada mostra o nome do arquivo e «Fora de uso» enquanto o Ajuste não está em «Sua receita»; importar não muda o Ajuste.
 - «Ver a tela» vira um cartão do que ele escuta, ligado pelo nome como os outros: os botões «Ver a tela» e «Parar de ver» saem, a leitura dele acende a figura enquanto a extensão vê, e trocar ou fechar o jogo o desliga.
 - O cartão «Impacto nos gatilhos» perde o Estilo próprio: mostra o L2 e o R2 do estilo escolhido no alto da janela (ou o do jogo, em «Pelo jogo»), e o «Testar» toca esse mesmo par.
+- No cartão de cada controle, a Força e o Volume viram deslizantes de 0 a 100 (passo 25) no lugar das fileiras de botões, e o cartão leva o jogador, que a janela usa para pintar a borda na cor do plástico; o nível que chega fora do passo vai ao mais perto.
 
 ### Decidido por delegação em 20/12/2026, a validar
 

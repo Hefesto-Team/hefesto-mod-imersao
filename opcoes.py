@@ -41,6 +41,7 @@ ROTULO_DO_IMPACTO = "Impacto nos gatilhos"
 DICA_DO_IMPACTO = "Desligado, os gatilhos deste controle ficam só com o jogo"
 NIVEIS_DO_CONTROLE = (0, 25, 50, 75, 100)
 NIVEL_PADRAO = 100
+PASSO_DO_CONTROLE = NIVEIS_DO_CONTROLE[1] - NIVEIS_DO_CONTROLE[0]
 NIVEL_DO_SOM_BAIXINHO = NIVEIS_DO_CONTROLE[1]
 FONTE_DO_SOM_BAIXINHO = "jogo"
 LADOS_DO_IMPACTO = ("tipo_do_l2", "tipo_do_r2")
@@ -208,6 +209,13 @@ def id_do_controle(jogador: Any, posicao: int) -> str:
     return f"controle-{posicao}"
 
 
+def jogador_do_cartao(controle: dict[str, Any]) -> dict[str, int]:
+    jogador = controle.get("jogador")
+    if isinstance(jogador, int) and not isinstance(jogador, bool) and 1 <= jogador <= 4:
+        return {"jogador": jogador}
+    return {}
+
+
 def nome_do_controle(controle: dict[str, Any], posicao: int) -> str:
     cor = controle.get("cor")
     if isinstance(cor, str) and cor.strip():
@@ -256,22 +264,34 @@ def nivel(niveis: dict[str, dict[str, int]], controle: str, ident: str) -> int:
     return niveis.get(controle, {}).get(ident, NIVEL_PADRAO)
 
 
+def nivel_do_deslizante(valor: Any) -> int | None:
+    if isinstance(valor, bool):
+        return None
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError):
+        return None
+    if not NIVEIS_DO_CONTROLE[0] <= numero <= NIVEIS_DO_CONTROLE[-1]:
+        return None
+    return min(NIVEIS_DO_CONTROLE, key=lambda n: (abs(n - numero), n))
+
+
 def ajustar_o_nivel(niveis: dict[str, dict[str, int]], controle: str, ident: str,
                     valor: Any) -> dict[str, dict[str, int]]:
+    escolhido = nivel_do_deslizante(valor)
     if (controle not in dict.fromkeys(c for c, _, _ in CONTROLES_DO_CARTAO)
-            or not ID_DO_CONTROLE.fullmatch(ident) or not isinstance(valor, str)
-            or not valor.isdigit() or int(valor) not in NIVEIS_DO_CONTROLE):
+            or not ID_DO_CONTROLE.fullmatch(ident) or escolhido is None):
         return niveis
     novos = {c: dict(v) for c, v in niveis.items()}
-    novos.setdefault(controle, {})[ident] = int(valor)
+    novos.setdefault(controle, {})[ident] = escolhido
     return novos
 
 
 def controles_do_cartao(niveis: dict[str, dict[str, int]], ident: str,
                         impacto: bool = True) -> list[dict[str, Any]]:
-    return [*({"id": controle, "tipo": "escolha", "rotulo": rotulo, "dica": dica,
-               "valor": str(nivel(niveis, controle, ident)),
-               "opcoes": [{"id": str(n), "rotulo": f"{n}%"} for n in NIVEIS_DO_CONTROLE]}
+    return [*({"id": controle, "tipo": "deslizante", "rotulo": rotulo, "dica": dica,
+               "valor": nivel(niveis, controle, ident), "minimo": NIVEIS_DO_CONTROLE[0],
+               "maximo": NIVEIS_DO_CONTROLE[-1], "passo": PASSO_DO_CONTROLE, "unidade": "%"}
               for controle, rotulo, dica in CONTROLES_DO_CARTAO),
             {"id": CONTROLE_DO_IMPACTO, "tipo": "chave", "rotulo": ROTULO_DO_IMPACTO,
              "dica": DICA_DO_IMPACTO, "valor": impacto}]

@@ -820,6 +820,7 @@ class Extensao:
 
     def aparelhos(self) -> list[dict[str, Any]]:
         return [{"id": ident, "nome": ajustes.nome_na_janela(c, n),
+                 **ajustes.jogador_do_cartao(c),
                  "ligado": ident not in self.calados,
                  "controles": ajustes.controles_do_cartao(self.niveis, ident,
                                                           ident not in self.sem_impacto)}

@@ -196,7 +196,7 @@ def test_o_baixinho_toca_no_menor_entre_o_nivel_proprio_e_o_volume_do_cartao(
 
 def test_o_volume_do_cartao_nasce_em_cem_como_a_forca() -> None:
     cartao = {c["id"]: c["valor"] for c in ajustes.controles_do_cartao({}, "jogador-1")}
-    assert cartao == {"forca": "100", "volume": "100", ajustes.CONTROLE_DO_IMPACTO: True}
+    assert cartao == {"forca": 100, "volume": 100, ajustes.CONTROLE_DO_IMPACTO: True}
     assert ajustes.NIVEL_DO_SOM_BAIXINHO == 25
 
 
