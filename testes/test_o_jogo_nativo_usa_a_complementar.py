@@ -157,3 +157,30 @@ def test_o_nativo_de_outro_jogo_o_sempre_universal_e_a_receita_do_jogo_vencem(
     assert _origens(estudado, [_perfil(JOGO), _identidade(JOGO, "confirmado")]) == [
         "estudada", "estudada"]
     assert ESTUDADA.is_file()
+
+
+def test_as_trilhas_dizem_qual_parte_age_no_jogo(tmp_path: Path) -> None:
+    extensao = _extensao(tmp_path)
+    _origens(extensao, [_perfil(NATIVO), _identidade(NATIVO, "confirmado")])
+    assert extensao._estado()["trilhas"] == {
+        "jogo": "agindo", "memoria": "desligada", "universal": "em_espera"}
+    _origens(extensao, [_identidade(NATIVO, "procurando")])
+    assert extensao._estado()["trilhas"] == {
+        "jogo": "em_espera", "memoria": "desligada", "universal": "agindo"}
+    for dito in ("desligado", "sem_rota", None):
+        _origens(extensao, [_identidade(NATIVO, dito)])
+        assert extensao._estado()["trilhas"] == {
+            "jogo": "desligada", "memoria": "desligada", "universal": "agindo"}, dito
+    _origens(extensao, [_identidade(OUTRO, "confirmado")])
+    assert extensao._estado()["trilhas"]["jogo"] == "desligada", "o nativo de outro jogo agiu"
+
+
+def test_a_trilha_da_memoria_espera_a_chave_e_age_com_ela(tmp_path: Path,
+                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    extensao = _extensao(tmp_path)
+    monkeypatch.setattr(extensao, "_le_a_memoria", lambda: True)
+    _origens(extensao, [_perfil(NATIVO)])
+    assert extensao._estado()["trilhas"]["memoria"] == "em_espera"
+    extensao.memoria_vale = True
+    assert extensao._estado()["trilhas"] == {
+        "jogo": "desligada", "memoria": "agindo", "universal": "em_espera"}

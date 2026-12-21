@@ -49,6 +49,8 @@ ARQUIVO_DA_RECEITA = ARQUIVO_DE_ANTES
 ARQUIVO_DO_UNIVERSAL = AQUI / "receitas" / "universal.json"
 ARQUIVO_DA_COMPLEMENTAR = AQUI / "receitas" / "complementar.json"
 NATIVO_CONFIRMADO = "confirmado"
+NATIVO_PROCURANDO = "procurando"
+AGINDO, DESLIGADA, EM_ESPERA = "agindo", "desligada", "em_espera"
 PASTA_DAS_ESTUDADAS = AQUI / "receitas" / "estudadas"
 ARQUIVO_DAS_OPCOES = ajustes.ARQUIVO_DAS_OPCOES
 OPCAO_DA_RECEITA = "receita"
@@ -485,6 +487,7 @@ class Extensao:
         self.dados = dados
         self.jogo: str | None = None
         self.nativo_de: str | None = None
+        self.nativo_dito: tuple[str | None, str | None] = (None, None)
         self.vendo = False
         self.tela: str | None = None
         self.opcoes = ajustes.com_a_tela(ler_as_opcoes(dados), self.vendo)
@@ -777,7 +780,20 @@ class Extensao:
                 "aparelhos": self.aparelhos(), "conexoes": [],  # (noqa-acento)
                 "linhas": self.linhas(), "presentes": self.presentes(),
                 "situacao": self.situacao(), "leituras": self.leituras(),
+                "trilhas": self.trilhas(),
                 **({"limiar": limiar} if limiar is not None else {})}
+
+    def trilhas(self) -> dict[str, str]:
+        chave, dito = self.nativo_dito
+        dito = dito if self.jogo is not None and chave == self.jogo else None
+        if dito == NATIVO_CONFIRMADO and self.escolhida.origem == "complementar":
+            jogo = AGINDO
+        else:
+            jogo = EM_ESPERA if dito == NATIVO_PROCURANDO else DESLIGADA
+        le = self._le_a_memoria()
+        memoria = (AGINDO if self.memoria_vale else EM_ESPERA) if le else DESLIGADA
+        universal = EM_ESPERA if AGINDO in (jogo, memoria) else AGINDO
+        return {"jogo": jogo, "memoria": memoria, "universal": universal}
 
     async def publicar_o_estado(self) -> None:
         estado = self._estado()
@@ -1028,10 +1044,13 @@ class Extensao:
             chave = dados.get("chave")
             nativo_de = (chave if isinstance(chave, str) and chave
                          and dados.get("dualsense_nativo") == NATIVO_CONFIRMADO else None)
+            dito = dados.get("dualsense_nativo")
+            self.nativo_dito = (chave if isinstance(chave, str) and chave else None,
+                                dito if isinstance(dito, str) else None)
             if nativo_de != self.nativo_de:
                 self.nativo_de = nativo_de
                 await self.escolher()
-                await self.publicar_se_mudou()
+            await self.publicar_se_mudou()
         elif topico == "jogo.estilo" and isinstance(dados, dict):
             estilo = dados.get("estilo")
             self.estilo_do_jogo = estilo if isinstance(estilo, str) and estilo else None
