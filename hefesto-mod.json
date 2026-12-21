@@ -1,9 +1,9 @@
 {
   "id": "imersao",
   "nome": "Modo imersão",
-  "versao": "0.6.1",
+  "versao": "0.6.2",
   "api": ">=2,<3",
-  "hefesto": "0.9.5.6",
+  "hefesto": "0.9.5.7",
   "licenca": "GPL-3.0-or-later",
   "descricao": "O jogo chega ao controle como no console: o ajuste de cada jogo lê o que acontece na cena e responde com a vibração, os gatilhos e a luz. Sem ajuste próprio, vale o universal.",
   "aviso": "Extensão independente: não é afiliada à Sony nem endossada por ela.",
@@ -99,7 +99,15 @@
       "grupo": "Sentir",
       "dica": "Tudo o que a extensão escreve no controle; em 0, nada",
       "zero": "Nada",
+      "lugar": "topo",
       "cartao": "Este jogo"
+    },
+    {
+      "id": "nativo",
+      "rotulo": "Jogo",
+      "tipo": "nativo",
+      "grupo": "Sentir",
+      "dica": "O jogo fala com o controle como no console, e a extensão soma só onde ele cala"
     },
     {
       "id": "memoria",
@@ -109,8 +117,7 @@
       "aparece_com": {
         "@presente": "le_a_memoria"
       },
-      "dica": "O ajuste que pede lê da memória do jogo os valores que usa; o leitor entra na frente do jogo ao abri-lo de novo",
-      "cartao": "O que ele escuta"
+      "dica": "O ajuste que pede lê da memória do jogo os valores que usa; o leitor entra na frente do jogo ao abri-lo de novo"
     },
     {
       "id": "sentido_som",
