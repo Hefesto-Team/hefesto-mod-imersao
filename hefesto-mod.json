@@ -66,6 +66,7 @@
       "tipo": "importar",
       "formato": "json",
       "grupo": "Sentir",
+      "em_uso_com": {"receita": "Sua receita"},
       "cartao": "Este jogo"
     },
     {

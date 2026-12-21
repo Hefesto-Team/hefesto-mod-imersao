@@ -13,6 +13,7 @@
 - A descoberta da ponte não pesa o quadro: trabalha em fatias de 1 ms por volta, para sozinha em 10 minutos ou depois de achar a vida, e o laço normal procura o controle uma vez em vez de a cada volta.
 - A descoberta abre as estruturas e os arranjos dos componentes do personagem (`comp:Resources.Vida.Atual`) e anota como vida o número que cai junto com o sinal de dano. O índice de arranjo é conferido com o tamanho antes de ler, porque o UE4SS v3.0.1 cresce o arranjo do jogo quando se lê além do fim.
 - A janela ganha os três selos no alto, Jogo, Memória e Universal: o selo Jogo é a chave do suporte próprio do jogo, a «Memória» sai da barra para o selo dela, e a Intensidade sobe para o lado dos selos. Pede o Hefesto 0.9.5.7.
+- A receita importada mostra o nome do arquivo e «Fora de uso» enquanto o Ajuste não está em «Sua receita»; importar não muda o Ajuste.
 
 ### Decidido por delegação em 20/12/2026, a validar
 

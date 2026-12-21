@@ -175,6 +175,8 @@ def test_o_manifesto_declara_a_receita_importada_e_a_escolha_sua_receita() -> No
     assert (importar["rotulo"], importar["cartao"], importar["grupo"]) == (
         "Receita", "Este jogo", "Sentir")
     assert "dica" not in importar
+    assert importar["em_uso_com"] == {"receita": ajustes.SUA_RECEITA}, (
+        "a linha da receita não diz «Fora de uso» fora de «Sua receita»")
     assert declaradas.index("receita") + 1 == declaradas.index(ajustes.RECEITA_IMPORTADA)
     assert declaradas.index(ajustes.RECEITA_IMPORTADA) + 1 == declaradas.index("estilo")
     assert por_id["receita"]["escolhas"] == [
