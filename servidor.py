@@ -795,13 +795,10 @@ class Extensao:
     def trilhas(self) -> dict[str, str]:
         chave, dito = self.nativo_dito
         dito = dito if self.jogo is not None and chave == self.jogo else None
-        if dito == NATIVO_CONFIRMADO and self.escolhida.origem == "complementar":
-            jogo = AGINDO
-        else:
-            jogo = EM_ESPERA if dito == NATIVO_PROCURANDO else DESLIGADA
+        jogo = {NATIVO_CONFIRMADO: AGINDO, NATIVO_PROCURANDO: EM_ESPERA}.get(dito or "", DESLIGADA)
         le = self._le_a_memoria()
         memoria = (AGINDO if self.memoria_vale else EM_ESPERA) if le else DESLIGADA
-        universal = EM_ESPERA if AGINDO in (jogo, memoria) else AGINDO
+        universal = AGINDO if self.escolhida.origem == "universal" and memoria != AGINDO else EM_ESPERA
         return {"jogo": jogo, "memoria": memoria, "universal": universal}
 
     async def publicar_o_estado(self) -> None:

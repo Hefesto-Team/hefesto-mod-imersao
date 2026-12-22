@@ -4,6 +4,7 @@
 
 - A receita importada vale só com o Ajuste em «Sua receita», como a janela mostra: no «Automático» e no «Sempre o universal», ela fica de fora, e a receita estudada do jogo volta a valer.
 - O resumo do minuto diz o canal de cada recusa («não tocou: corpo nativo 24»), e a recusa do corpo e a do alto-falante deixam a frase da porta no diário uma vez por motivo. A recusa da seção do controle se chama «secao», e não «nao_escreveu».
+- As trilhas dizem o que age de fato: a do jogo age sempre que o Hefesto confirma o jogo nativo e a chave dele está ligada, com qualquer receita, e a universal age só quando o universal é a receita que vale. Com a receita do jogo, a estudada ou a sua, a universal fica em espera.
 
 ## 0.6.2 (21/12/2026)
 

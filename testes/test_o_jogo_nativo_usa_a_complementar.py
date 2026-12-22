@@ -175,6 +175,26 @@ def test_as_trilhas_dizem_qual_parte_age_no_jogo(tmp_path: Path) -> None:
     assert extensao._estado()["trilhas"]["jogo"] == "desligada", "o nativo de outro jogo agiu"
 
 
+def test_a_trilha_diz_o_que_age_com_a_receita_do_jogo_e_com_o_sempre_universal(
+        tmp_path: Path) -> None:
+    estudado = _extensao(tmp_path / "a")
+    _origens(estudado, [_perfil(JOGO), _identidade(JOGO, "confirmado")])
+    assert estudado.escolhida.origem == "estudada"
+    assert estudado._estado()["trilhas"] == {
+        "jogo": "agindo", "memoria": "desligada", "universal": "em_espera"}, (
+        "com a receita do jogo valendo, a trilha disse que o universal age")
+    _origens(estudado, [_identidade(JOGO, "desligado")])
+    assert estudado._estado()["trilhas"] == {
+        "jogo": "desligada", "memoria": "desligada", "universal": "em_espera"}
+    _origens(estudado, [_identidade(JOGO, "confirmado")])
+    assert estudado._estado()["trilhas"]["jogo"] == "agindo", "a chave religada não voltou"
+    sempre = _extensao(tmp_path / "b", ajustes.SEMPRE_O_UNIVERSAL)
+    _origens(sempre, [_perfil(NATIVO), _identidade(NATIVO, "confirmado")])
+    assert sempre.escolhida.origem == "universal"
+    assert sempre._estado()["trilhas"] == {
+        "jogo": "agindo", "memoria": "desligada", "universal": "agindo"}
+
+
 def test_a_trilha_da_memoria_espera_a_chave_e_age_com_ela(tmp_path: Path,
                                                           monkeypatch: pytest.MonkeyPatch) -> None:
     extensao = _extensao(tmp_path)
