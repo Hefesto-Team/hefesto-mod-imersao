@@ -41,8 +41,16 @@ function Ponte.montar(api)
                                          Config.descoberta_opcoes)
         end
     end
+    local sonda
+    if Config.sonda then
+        local tem, Sonda = pcall(require, "sonda")
+        local arquivo = tem and (api.abrir or io.open)(Sonda.caminho(temp, appid, separador), "ab")
+        if arquivo then
+            sonda = Sonda.nova(arquivo, Config.sonda, api.achar, api.relogio, Config.sonda_opcoes)
+        end
+    end
     local dizer = api.dizer or print
-    local erro_dito
+    local erro_dito, erro_da_sonda
     local volta = 0
     return function()
         volta = volta + 1
@@ -67,6 +75,18 @@ function Ponte.montar(api)
                 end
             elseif segue == false then
                 descoberta = nil
+            end
+        end
+        if sonda then
+            local ok, segue = pcall(sonda.passo, sonda)
+            if not ok then
+                local texto = tostring(segue)
+                if texto ~= erro_da_sonda then
+                    erro_da_sonda = texto
+                    dizer("[HefestoPonte] sonda: " .. texto .. "\n")
+                end
+            elseif segue == false then
+                sonda = nil
             end
         end
     end

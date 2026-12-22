@@ -100,6 +100,22 @@ Na receita, cada sinal vira um sentido de `jogo.memoria` com `"ponte": {"valor":
 gancho vale 1 durante o pulso e 0 fora dele. O mapa do Kena (`jogos/1954200.lua`) nasce vazio: os
 nomes saem da descoberta, nunca de suposição.
 
+## A sonda de bancada: a vida que mora num mapa
+
+Quando a vida mora num `TMap` (que o UE4SS v3.0.1 não lê em Lua) e o componente a expõe por função,
+a sonda mede qual índice é a vida antes de o mapa do jogo ganhar a chamada:
+
+```bash
+./instalar-ponte.sh --sonda <Classe>:<Funcao>[:<Saida>] --assinatura <arquivo.lua>
+```
+
+Com o jogo aberto, ela faz o `FindFirstOf("<Classe>")` a cada 500 ms e chama `<Funcao>` com os
+índices de 0 a 5, de dois jeitos (só o índice, e o índice mais uma tabela para o parâmetro de saída
+`<Saida>`), e anota em `Temp/hefesto-ponte-sonda-<appid>.jsonl` uma linha `sonda` por índice e jeito
+só quando o resultado muda (o `retorno`, a `saida`, os `fora_<nome>` da tabela ou o `erro`). Ela para
+sozinha em 10 minutos. Leve golpes e cure: o índice que cai em todo golpe e sobe na cura é a vida.
+Instalar de novo sem `--sonda` a tira.
+
 ## O UE4SS leve
 
 O instalador põe do pacote só o `dwmapi.dll`, o `UE4SS.dll` e o `UE4SS-settings.ini`, e desliga no ini

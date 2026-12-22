@@ -5,6 +5,7 @@ return {
     renovar_ms = 5000,
     descoberta = false,
     todos = false,
+    sonda = nil,
     padroes = {
         "aim", "attack", "charge", "damage", "dash", "draw", "focus", "health", "hit",
         "parry", "shield", "stamina",

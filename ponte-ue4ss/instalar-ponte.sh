@@ -14,6 +14,7 @@ motor=""
 assinatura=""
 sem_assinatura=0
 descoberta=0
+sonda=""
 remover=0
 seco=0
 forcar=0
@@ -36,6 +37,7 @@ Põe (ou tira) o UE4SS v3.0.1 e o HefestoPonte na pasta de um jogo da Steam que 
 
   ./instalar-ponte.sh --assinatura ~/Downloads/GUObjectArray.lua            # Kena, app 1954200
   ./instalar-ponte.sh --descoberta --assinatura ~/Downloads/GUObjectArray.lua
+  ./instalar-ponte.sh --sonda <Classe>:<Funcao>[:<Saida>] --assinatura ~/Downloads/GUObjectArray.lua
   ./instalar-ponte.sh --remover
   ./instalar-ponte.sh --appid <N> --motor 4.27 --sem-assinatura --dry-run
 
@@ -54,6 +56,9 @@ Opções:
   --assinatura ARQ     o script do GUObjectArray (o Kena pede; vai para UE4SS_Signatures/)
   --sem-assinatura     segue sem o script (jogo cujo UE4SS acha o motor sozinho)
   --descoberta         liga o modo descoberta do HefestoPonte
+  --sonda C:F[:S]      liga a sonda de bancada: acha o objeto da classe C e chama a função F
+                       com os índices de 0 a 5, anotando o retorno (e o parâmetro de saída S)
+                       a cada mudança; instalar de novo sem --sonda a tira
   --ue4ss ZIP          usa este UE4SS_v3.0.1.zip em vez de baixar
   --pasta-do-jogo DIR  a pasta Binaries/Win64 do jogo, sem procurar na Steam
   --forcar             substitui um dwmapi.dll que não foi este script que pôs
@@ -69,6 +74,7 @@ while [ $# -gt 0 ]; do
         --assinatura) assinatura="${2:?}"; shift 2 ;;
         --sem-assinatura) sem_assinatura=1; shift ;;
         --descoberta) descoberta=1; shift ;;
+        --sonda) sonda="${2:?}"; shift 2 ;;
         --ue4ss) zip_dado="${2:?}"; shift 2 ;;
         --pasta-do-jogo) pasta_dada="${2:?}"; shift 2 ;;
         --forcar) forcar=1; shift ;;
@@ -85,6 +91,16 @@ if [ "$appid" = 1954200 ] && [ -z "$motor" ]; then
     motor="4.27"
 fi
 case "$motor" in ''|[0-9].[0-9]|[0-9].[0-9][0-9]) ;; *) morrer "--motor pede M.m, como 4.27" ;; esac
+nome_da_sonda() {
+    case "$1" in ''|[!A-Za-z_]*|*[!A-Za-z0-9_]*) morrer "--sonda pede Classe:Funcao[:Saida], só letras, números e _" ;; esac
+}
+if [ -n "$sonda" ]; then
+    IFS=: read -r sonda_classe sonda_funcao sonda_saida sonda_resto <<<"$sonda"
+    nome_da_sonda "$sonda_classe"
+    nome_da_sonda "$sonda_funcao"
+    [ -z "$sonda_saida" ] || nome_da_sonda "$sonda_saida"
+    [ -z "$sonda_resto" ] || morrer "--sonda pede Classe:Funcao[:Saida], só letras, números e _"
+fi
 command -v python3 >/dev/null 2>&1 || morrer "falta o python3"
 command -v sha256sum >/dev/null 2>&1 || morrer "falta o sha256sum"
 
@@ -222,6 +238,14 @@ if [ "$descoberta" = 1 ]; then
     grep -q '^    descoberta = true,' "${carga}/Mods/HefestoPonte/Scripts/config.lua" \
         || morrer "não consegui ligar a descoberta no config.lua"
 fi
+if [ -n "$sonda" ]; then
+    pedido="{classe = \"${sonda_classe}\", funcao = \"${sonda_funcao}\"${sonda_saida:+, saida = \"${sonda_saida}\"}}"
+    sed -i "s/^    sonda = nil,/    sonda = ${pedido},/" "${carga}/Mods/HefestoPonte/Scripts/config.lua"
+    grep -qF "    sonda = ${pedido}," "${carga}/Mods/HefestoPonte/Scripts/config.lua" \
+        || morrer "não consegui ligar a sonda no config.lua"
+else
+    rm -f -- "${carga}/Mods/HefestoPonte/Scripts/sonda.lua"
+fi
 if [ -n "$assinatura" ]; then
     mkdir -p "${carga}/UE4SS_Signatures"
     cp -- "$assinatura" "${carga}/UE4SS_Signatures/GUObjectArray.lua"
@@ -245,4 +269,7 @@ falar "pronto. Falta ligar «Memória neste jogo» na janela do Modo imersão co
 falar "é ela que faz o Hefesto pôr WINEDLLOVERRIDES=dwmapi=n,b na abertura seguinte."
 if [ "$descoberta" = 1 ]; then
     falar "a descoberta anota em compatdata/${appid}/pfx/drive_c/users/steamuser/AppData/Local/Temp/hefesto-ponte-descoberta-${appid}.jsonl"
+fi
+if [ -n "$sonda" ]; then
+    falar "a sonda anota em compatdata/${appid}/pfx/drive_c/users/steamuser/AppData/Local/Temp/hefesto-ponte-sonda-${appid}.jsonl"
 fi

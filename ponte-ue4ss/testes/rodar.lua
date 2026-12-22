@@ -741,6 +741,88 @@ prova("a descoberta segue os objetos até dois saltos, uma vez por endereço, e 
           "o caminho do mapa lê a vida")
 end)
 
+local function recursos_com_funcao(valores)
+    local recursos = Dubles.objeto(0x3000, Dubles.classe("Class /Script/Jogo.Recursos", {}), {})
+    function recursos:Porcento(indice, fora)
+        if indice == 5 then error("tipo fora do enum", 0) end
+        if fora then
+            fora.Saida = valores[indice]
+            return true
+        end
+        return valores[indice]
+    end
+    return recursos
+end
+
+prova("a sonda chama a função para cada índice e anota só o que muda", function()
+    local Sonda = require("sonda")
+    local valores = {[0] = 0, 1.0, 1.0, 0.5, 0.0}
+    local recursos = recursos_com_funcao(valores)
+    local procurados = {}
+    local function achar(nome)
+        procurados[#procurados + 1] = nome
+        return nome == "Recursos" and recursos or Dubles.morto()
+    end
+    local arquivo = Dubles.arquivo()
+    local relogio = Dubles.relogio(0)
+    local sonda = Sonda.nova(arquivo, {classe = "Recursos", funcao = "Porcento", saida = "Saida"},
+                             achar, relogio)
+    igual(sonda:passo(), true, "primeira")
+    local primeiras = select(2, arquivo.conteudo:gsub('"tipo":"sonda"', ""))
+    igual(primeiras, 12, "seis índices nas duas formas")
+    relogio.agora = 500
+    sonda:passo()
+    igual(select(2, arquivo.conteudo:gsub('"tipo":"sonda"', "")), 12, "nada mudou, nada anotado")
+    valores[1] = 0.75
+    relogio.agora = 700
+    sonda:passo()
+    igual(select(2, arquivo.conteudo:gsub('"tipo":"sonda"', "")), 12, "antes do intervalo")
+    relogio.agora = 1000
+    sonda:passo()
+    local texto = arquivo.conteudo
+    igual(select(2, texto:gsub('"tipo":"sonda"', "")), 14, "o índice que caiu, nas duas formas")
+    local esperadas = {
+        '{"classe":"Recursos","endereco":"0x3000","funcao":"Porcento","t":0,"tipo":"sonda_achou"}',
+        '{"forma":"direta","indice":1,"retorno":0.75,"t":1000,"tipo":"sonda","tipo_retorno":"number"}',
+        '{"fora_Saida":0.75,"forma":"tabela","indice":1,"retorno":true,"saida":0.75,"t":1000,"tipo":"sonda","tipo_retorno":"boolean"}',
+        '{"erro":"tipo fora do enum","forma":"direta","indice":5,"t":0,"tipo":"sonda"}',
+    }
+    for _, esperada in ipairs(esperadas) do
+        assert(texto:find(esperada, 1, true), "faltou: " .. esperada .. "\n" .. texto)
+    end
+    relogio.agora = 10 * 60 * 1000
+    igual(sonda:passo(), false, "o prazo encerra")
+    assert(arquivo.fechado, "o arquivo ficou aberto")
+    igual(procurados[1], "Recursos", "FindFirstOf da classe pedida")
+end)
+
+prova("a ponte com a sonda pedida escreve no TEMP do prefixo, e sem ela não abre nada", function()
+    local valores = {[0] = 0, 1.0, 1.0, 0.5, 0.0}
+    local recursos = recursos_com_funcao(valores)
+    for _, pedido in ipairs({{classe = "Recursos", funcao = "Porcento", saida = "Saida"}, false}) do
+        package.loaded["jogos.4346"] = {campos = {}, ganchos = {}}
+        package.loaded["config"] = {periodo_ms = 33, reenganchar_a_cada = 60, descoberta = false,
+                                    procurar_de_novo_ms = 1000, renovar_ms = 5000, todos = false,
+                                    padroes = {}, descoberta_opcoes = {}, sonda = pedido or nil}
+        package.loaded["main"] = nil
+        local Ponte = require("main")
+        local abrir, abertos = Dubles.abridor()
+        local passo = Ponte.montar({getenv = function(nome)
+                                        return ({SteamAppId = "4346", TEMP = "T"})[nome]
+                                    end,
+                                    relogio = Dubles.relogio(0), abrir = abrir,
+                                    achar = function() return recursos end,
+                                    registrar = function() end, separador = "/"})
+        passo()
+        local sonda = abertos["T/hefesto-ponte-sonda-4346.jsonl"]
+        if pedido then
+            assert(sonda and sonda.conteudo:find('"tipo":"sonda_achou"', 1, true), "a sonda não anotou")
+        else
+            igual(sonda, nil, "a sonda abriu sem ser pedida")
+        end
+    end
+end)
+
 if #falhas > 0 then
     io.stderr:write(table.concat(falhas, "\n"), "\n")
     io.stderr:write(string.format("%d de %d provas falharam\n", #falhas, provas))

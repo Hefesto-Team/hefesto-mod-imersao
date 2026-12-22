@@ -475,3 +475,36 @@ def test_o_instalador_poe_o_ue4ss_leve_e_o_remover_devolve_a_pasta(tmp_path: Pat
     assert feito.returncode == 0, feito.stderr
     assert _pasta(win64) == antes
     assert not (paks / "LogicMods").exists()
+
+
+@pytest.mark.parametrize("pedido", ["Recursos", "Recursos:", "Recursos:Porcento:Saida:Mais",
+                                    "Recursos:Por cento", "Recursos:Porcento\";os.exit()--",
+                                    "9Recursos:Porcento"])
+def test_a_sonda_torta_recusa_antes_de_tocar_na_pasta(tmp_path: Path, pedido: str) -> None:
+    win64 = _biblioteca(tmp_path)
+    antes = _pasta(win64)
+    feito = _instalar(tmp_path, "--sonda", pedido, "--ue4ss", str(tmp_path / "nem-abre.zip"))
+    assert feito.returncode == 1
+    assert "--sonda pede Classe:Funcao[:Saida]" in feito.stderr
+    assert _pasta(win64) == antes
+
+
+@pytest.mark.skipif(not ZIP_DE_VERDADE or shutil.which("lua5.4") is None,
+                    reason="sem HEFESTO_UE4SS_ZIP (o UE4SS_v3.0.1.zip oficial) ou sem o lua5.4")
+def test_a_sonda_entra_com_o_pedido_e_sai_na_instalacao_seguinte(tmp_path: Path) -> None:
+    win64 = _biblioteca(tmp_path)
+    scripts = win64 / "Mods" / "HefestoPonte" / "Scripts"
+    lido = ["lua5.4", "-e", f'print(dofile("{scripts / "config.lua"}").sonda ~= nil)']
+    feito = _instalar(tmp_path, "--ue4ss", str(ZIP_DE_VERDADE), "--motor", "4.27", "--sonda",
+                      "Recursos:Porcento:Saida")
+    assert feito.returncode == 0, feito.stderr
+    assert (scripts / "sonda.lua").read_bytes() == (
+        PONTE / "HefestoPonte" / "Scripts" / "sonda.lua").read_bytes()
+    assert '    sonda = {classe = "Recursos", funcao = "Porcento", saida = "Saida"},' in (
+        scripts / "config.lua").read_text(encoding="utf-8")
+    assert subprocess.run(lido, capture_output=True, text=True, check=True).stdout == "true\n"
+    assert f"hefesto-ponte-sonda-{APPID}.jsonl" in feito.stdout
+    feito = _instalar(tmp_path, "--ue4ss", str(ZIP_DE_VERDADE), "--motor", "4.27")
+    assert feito.returncode == 0, feito.stderr
+    assert not (scripts / "sonda.lua").exists()
+    assert subprocess.run(lido, capture_output=True, text=True, check=True).stdout == "false\n"
