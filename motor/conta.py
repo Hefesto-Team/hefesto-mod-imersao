@@ -25,7 +25,7 @@ def _identidade(pedido: Pedido) -> Identidade:
 class ContaDoMinuto:
     def __init__(self) -> None:
         self.tocados: Counter[tuple[str, str]] = Counter()
-        self.recusas: Counter[tuple[str, str]] = Counter()
+        self.recusas: Counter[tuple[str, str, str]] = Counter()
         self.houve_jogo = False
         self.resumos = 0
         self._tocou: set[Identidade] = set()
@@ -36,7 +36,7 @@ class ContaDoMinuto:
         self.houve_jogo |= com_jogo
         recusados: set[tuple[str, str]] = set()
         for uniq, canal, motivo in recusas:
-            self.recusas[(uniq, motivo)] += 1
+            self.recusas[(uniq, CANAL_DA_CHAVE.get(canal, canal), motivo)] += 1
             recusados.add((uniq, CANAL_DA_CHAVE.get(canal, canal)))
         vivos: set[Identidade] = set()
         for pedido in vencedores.values():
@@ -56,7 +56,7 @@ class ContaDoMinuto:
             vivos.add(ident)
             if pedido.forca > 0 and ident not in self._cedeu and ident not in self._tocou:
                 self._cedeu.add(ident)
-                self.recusas[(pedido.uniq, JOGO_MAIS_FORTE)] += 1
+                self.recusas[(pedido.uniq, pedido.canal, JOGO_MAIS_FORTE)] += 1
         self._tocou &= vivos
         self._cedeu &= vivos
 
@@ -67,7 +67,7 @@ class ContaDoMinuto:
         if not houve or self.resumos >= TETO_DE_RESUMOS:
             return None
         self.resumos += 1
-        uniqs = sorted({u for u, _ in tocados} | {u for u, _ in recusas} | set(nomes),
+        uniqs = sorted({u for u, _ in tocados} | {u for u, _, _ in recusas} | set(nomes),
                        key=lambda u: (u not in nomes, list(nomes).index(u) if u in nomes else 0))
         partes = [self._do_controle(nomes.get(u, SEM_NOME), u, tocados, recusas) for u in uniqs]
         linha = f"resumo do minuto {hora}: " + (" | ".join(partes) if partes else "nenhum controle")
@@ -77,9 +77,9 @@ class ContaDoMinuto:
 
     @staticmethod
     def _do_controle(nome: str, uniq: str, tocados: Counter[tuple[str, str]],
-                     recusas: Counter[tuple[str, str]]) -> str:
+                     recusas: Counter[tuple[str, str, str]]) -> str:
         tocou = ", ".join(f"{NOMES_DOS_CANAIS.get(c, c)} {n}" for (u, c), n in sorted(
             tocados.items()) if u == uniq)
-        nao = ", ".join(f"{m} {n}" for (u, m), n in sorted(recusas.items()) if u == uniq)
+        nao = ", ".join(f"{c} {m} {n}" for (u, c, m), n in sorted(recusas.items()) if u == uniq)
         texto = f"{nome} tocou {tocou or 'nada'}"
         return f"{texto}; não tocou: {nao}" if nao else texto

@@ -31,6 +31,7 @@ MOTIVOS_POR_CODIGO = {MAIS_FRACO: "cedeu", SEM_PONTE: "sem_ponte", SEM_PERMISSAO
                       TETO_CHEIO: "teto"}
 MOTIVO_DA_PORTA = re.compile(r"^[a-z][a-z0-9_]{0,23}\Z")
 MODOS_QUE_CALAM = ("nativo", "steam_input")
+MOTIVO_DA_SECAO = "secao"
 ATE_MS_DO_CORPO = 5000
 ATE_MS_DO_ALTO_FALANTE = 5000
 CANAL_DO_ALTO_FALANTE = "alto_falante"
@@ -51,6 +52,8 @@ def motivo_da_recusa(codigo: Any, dados: Any) -> str:
         motivo = dados.get("motivo")
         if isinstance(motivo, str) and MOTIVO_DA_PORTA.match(motivo):
             return motivo
+        if "secao" in dados:
+            return MOTIVO_DA_SECAO
         modo = dados.get("modo")
         if modo in MODOS_QUE_CALAM:
             return str(modo)
@@ -60,6 +63,11 @@ def motivo_da_recusa(codigo: Any, dados: Any) -> str:
     if isinstance(codigo, int) and not isinstance(codigo, bool):
         return MOTIVOS_POR_CODIGO.get(codigo, f"recusa_{abs(codigo)}")
     return "recusa"
+
+
+def motivo_do_ligar(codigo: Any, dados: Any) -> str:
+    motivo = motivo_da_recusa(codigo, dados)
+    return "nao_escreveu" if codigo == NAO_ESCREVEU and motivo == "anticheat" else motivo
 
 
 class Saida:
@@ -205,7 +213,7 @@ class Saida:
         else:
             self._no_teto.discard(chave)
             self._falhou.discard(chave)
-            self._ditas = {d for d in self._ditas if d[0] != chave}
+            self._calar_a_recusa(chave)
             self._devolve[chave] = not continuo and fim_ms is not None and isinstance(
                 resposta, dict) and resposta.get("devolve") is True
             if not zero:
@@ -217,6 +225,13 @@ class Saida:
         if marca not in self._ditas:
             self._ditas.add(marca)
             self._diario(frase)
+
+    def _calar_a_recusa(self, chave: Chave) -> None:
+        self._ditas = {d for d in self._ditas if d[0] != chave}
+
+    def _ligado(self, chave: Chave) -> bool:
+        return ((chave[1] == CANAL_DO_CORPO and chave[0] in self.corpos)
+                or (chave[1] == CANAL_DO_ALTO_FALANTE and chave[0] in self.altos))
 
     def _anotar_a_recusa(self, chave: Chave, codigo: Any, dados: Any, frase: str = "") -> None:
         self.recusas_do_tique.append((chave[0], chave[1], motivo_da_recusa(codigo, dados)))
@@ -264,10 +279,12 @@ class Saida:
                                  "Gatilhos que vibram ficam calados")
                     return
                 self.corpos[uniq] = (t_ms, pedido, False)
-                self.recusas_do_tique.append((uniq, CANAL_DO_CORPO, "nao_escreveu" if (
-                    codigo == NAO_ESCREVEU) else motivo_da_recusa(codigo, getattr(exc, "dados", None))))
+                motivo = motivo_do_ligar(codigo, getattr(exc, "dados", None))
+                self.recusas_do_tique.append((uniq, CANAL_DO_CORPO, motivo))
+                self._dizer((uniq, CANAL_DO_CORPO, "-"), f"corpo.ligar recusado: {exc}", motivo)
                 continue
             self.corpos[uniq] = (t_ms, pedido, True)
+            self._calar_a_recusa((uniq, CANAL_DO_CORPO, "-"))
             self.corpos_do_tique.extend((uniq, nome) for parte, nome in PARTES_DO_CORPO
                                         if parte in pedido)
 
@@ -302,11 +319,14 @@ class Saida:
                                  "baixinho fica calado")
                     return
                 self.altos[uniq] = (t_ms, pedido, False)
-                self.recusas_do_tique.append((uniq, CANAL_DO_ALTO_FALANTE, "nao_escreveu" if (
-                    codigo == NAO_ESCREVEU) else motivo_da_recusa(codigo, getattr(exc, "dados", None))))
+                motivo = motivo_do_ligar(codigo, getattr(exc, "dados", None))
+                self.recusas_do_tique.append((uniq, CANAL_DO_ALTO_FALANTE, motivo))
+                self._dizer((uniq, CANAL_DO_ALTO_FALANTE, "-"),
+                            f"alto_falante.ligar recusado: {exc}", motivo)
                 continue
             cedeu = isinstance(resposta, dict) and resposta.get("alto_falante") == "cedeu"
             self.altos[uniq] = (t_ms, pedido, True)
+            self._calar_a_recusa((uniq, CANAL_DO_ALTO_FALANTE, "-"))
             if cedeu:
                 self.recusas_do_tique.append((uniq, CANAL_DO_ALTO_FALANTE,
                                               motivo_da_recusa(None, resposta)))
@@ -501,7 +521,7 @@ class Saida:
             self._no_teto.discard(chave)
             self.recusas_do_tique.append((chave[0], chave[1], motivo_da_recusa(TETO_CHEIO, None)))
         self._falhou &= desejo.keys()
-        self._ditas = {d for d in self._ditas if d[0] in desejo}
+        self._ditas = {d for d in self._ditas if d[0] in desejo or self._ligado(d[0])}
         self._devolve = {c: v for c, v in self._devolve.items() if c in self.escrito}
         self._fim_escrito = {c: v for c, v in self._fim_escrito.items() if c in self.escrito}
         self._nomeado = {c: n for c, n in self._nomeado.items() if c in self.escrito}

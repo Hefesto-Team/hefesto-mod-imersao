@@ -29,10 +29,11 @@ def _mesa(transportes: str, ordem: int = 0) -> list[dict[str, Any]]:
 
 class PortaDoCorpo(EscritasDeMentira):
     def __init__(self, controles: list[dict[str, Any]], nativos: frozenset[str] = frozenset(),
-                 sem_o_metodo: bool = False) -> None:
+                 sem_o_metodo: bool = False, da_secao: dict[str, Any] | None = None) -> None:
         super().__init__(com_haptica=True, com_som=True)
         self.controles = controles
         self.nativos = nativos
+        self.da_secao = da_secao
         self.sem_o_metodo = sem_o_metodo
         self.vivos: dict[str, tuple[dict[str, Any], float]] = {}
         self.tentativas: list[tuple[float, str]] = []
@@ -52,6 +53,10 @@ class PortaDoCorpo(EscritasDeMentira):
             if gatilhos is not None:
                 assert gatilhos["tipo"] in set(ajustes.TIPOS_DOS_GATILHOS.values())
                 assert 0.0 <= gatilhos["forca"] <= 1.0
+            if params["uniq"] in self.nativos and self.da_secao is not None:
+                erro = Recusa("a seção Vibração deste controle não está no modo da extensão", -32013)
+                erro.dados = self.da_secao  # type: ignore[attr-defined]
+                raise erro
             if params["uniq"] in self.nativos:
                 erro = Recusa("no Modo Nativo o jogo fala direto com o controle", -32011)
                 erro.dados = {"canal": "corpo", "modo": "nativo"}  # type: ignore[attr-defined]
@@ -194,7 +199,47 @@ def test_o_modo_nativo_recusa_conta_no_diario_e_tenta_de_novo_so_na_renovacao(
     extensao.fechar_o_minuto()
     linha = capsys.readouterr().err
     assert "Cosmic Red tocou gatilhos que vibram 3, som no corpo 3" in linha
-    assert "Starlight Blue tocou nada; não tocou: nativo 3" in linha
+    assert "Starlight Blue tocou nada; não tocou: corpo nativo 3" in linha
+
+
+def _recusas_de_dois_minutos_e_meio(porta: PortaDoCorpo,
+                                    capsys: pytest.CaptureFixture[str]) -> tuple[list[str], str]:
+    extensao = _extensao(porta)
+    frases: list[str] = []
+    extensao.saida._diario = frases.append
+    capsys.readouterr()
+
+    async def correr() -> None:
+        for k in range(60):
+            porta.agora = k * RENOVA_MS
+            await extensao.saida.aplicar(porta.agora, extensao.motor.passo(porta.agora))
+            if (k + 1) % 24 == 0:
+                extensao.fechar_o_minuto()
+
+    asyncio.run(correr())
+    return frases, capsys.readouterr().err
+
+
+def test_a_recusa_do_corpo_diz_a_frase_uma_vez_e_o_minuto_diz_o_canal(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    porta = PortaDoCorpo([{"uniq": UM, "jogador": 1, "cor": "Cosmic Red"}],
+                         nativos=frozenset({UM}))
+    frases, saida = _recusas_de_dois_minutos_e_meio(porta, capsys)
+    assert len([t for t, u in porta.tentativas if u == UM]) == 60
+    assert frases == ["corpo.ligar recusado: no Modo Nativo o jogo fala direto com o controle"]
+    assert saida.count("Cosmic Red tocou nada; não tocou: corpo nativo 24") == 2
+
+
+@pytest.mark.parametrize("dados", [{"canal": "corpo", "secao": "vibracao", "modo": "nativo"},
+                                   {"motivo": "secao"}])
+def test_a_recusa_da_secao_diz_que_e_da_secao(
+        dados: dict[str, Any], capsys: pytest.CaptureFixture[str]) -> None:
+    porta = PortaDoCorpo([{"uniq": UM, "jogador": 1, "cor": "Cosmic Red"}],
+                         nativos=frozenset({UM}), da_secao=dados)
+    frases, saida = _recusas_de_dois_minutos_e_meio(porta, capsys)
+    assert len(frases) == 1 and "seção Vibração" in frases[0]
+    assert saida.count("não tocou: corpo secao 24") == 2
+    assert "nao_escreveu" not in saida and "nativo" not in saida
 
 
 @pytest.mark.parametrize("modo", ["nativo", "steam_input"])

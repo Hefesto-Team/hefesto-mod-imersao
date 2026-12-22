@@ -3,6 +3,7 @@
 ## 0.6.3 (22/12/2026)
 
 - A receita importada vale só com o Ajuste em «Sua receita», como a janela mostra: no «Automático» e no «Sempre o universal», ela fica de fora, e a receita estudada do jogo volta a valer.
+- O resumo do minuto diz o canal de cada recusa («não tocou: corpo nativo 24»), e a recusa do corpo e a do alto-falante deixam a frase da porta no diário uma vez por motivo. A recusa da seção do controle se chama «secao», e não «nao_escreveu».
 
 ## 0.6.2 (21/12/2026)
 
