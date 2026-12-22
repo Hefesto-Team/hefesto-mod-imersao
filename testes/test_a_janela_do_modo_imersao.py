@@ -8,12 +8,14 @@ from typing import Any
 import pytest
 from apoio import (
     DOIS,
+    LUZ_FORTE,
     QUATRO_CONTROLES,
     RAIZ,
     TRES,
     UM,
     EscritasDeMentira,
     manifesto_pelo_hefesto,
+    rgb_de,
 )
 from test_a_receita_minecraft_dungeons_ii import LINHA_DO_GATILHO, _batimento
 from test_a_receita_minecraft_dungeons_ii import _motor as _dungeons
@@ -260,7 +262,7 @@ def test_o_sentido_desligado_cala_tambem_a_receita_que_le_o_topico_cru() -> None
 SUSTOS = [*TENSO, *((t, som("direito", 0.45, 1234.5)) for t in (12_000, 14_000, 18_000))]
 SUSTOS_NO_DUNGEONS = [*_batimento(0, 15_000),
                       *((t, som("direito", 0.45, 70.0)) for t in (7000, 9000, 13_000))]
-VERMELHO, VERDE = [255, 0, 0], [0, 255, 0]
+VERDE = [0, 255, 0]
 
 
 def _da_receita(texto: str, opcoes: dict[str, Any], linha: list[Any], ate_ms: int,
@@ -282,7 +284,7 @@ def test_a_cor_do_dano_e_o_intervalo_do_susto_no_padrao_escrevem_o_mesmo_que_os_
         arquivo: Path) -> None:
     texto = arquivo.read_text(encoding="utf-8")
     assert '"cor": "$cor_do_dano"' in texto and '"espera_ms": "$intervalo_do_susto * 1000"' in texto
-    fixa = texto.replace('"$cor_do_dano"', '"#ff0000"').replace(
+    fixa = texto.replace('"$cor_do_dano"', f'"{LUZ_FORTE[TRES]}"').replace(
         '"$intervalo_do_susto * 1000"', "5000")
     padroes = _padroes()
     for linha, ate, controles in _linhas(arquivo):
@@ -303,9 +305,11 @@ def test_a_cor_do_dano_e_o_intervalo_do_susto_mudam_o_que_sai(arquivo: Path) -> 
     def tocados(opcoes: dict[str, Any]) -> int:
         return len(_da_receita(texto, opcoes, *sustos).de("som.tocar"))
 
-    assert cores({}) and {tuple(c) for c in cores({})} == {tuple(VERMELHO)}
+    do_jogador = tuple(rgb_de(LUZ_FORTE[TRES]))
+    assert cores({}) and {tuple(c) for c in cores({})} == {do_jogador}
+    assert {tuple(c) for c in cores({"cor_do_dano": "jogador"})} == {do_jogador}
     assert {tuple(c) for c in cores({"cor_do_dano": "#00ff00"})} == {tuple(VERDE)}
-    assert {tuple(c) for c in cores({"cor_do_dano": "verde"})} == {tuple(VERMELHO)}
+    assert {tuple(c) for c in cores({"cor_do_dano": "verde"})} == {do_jogador}
     assert (tocados({"intervalo_do_susto": 1}), tocados({}),
             tocados({"intervalo_do_susto": 10})) == (3, 2, 1)
 
@@ -315,7 +319,7 @@ def test_a_cor_do_dano_e_o_intervalo_do_susto_mudam_o_que_sai(arquivo: Path) -> 
     (("efeitos", "vermelho", "cor"), "vermelho", "pede uma cor"),
     (("regras", 7, "espera_ms"), "$cor_do_dano * 1000", "é uma cor e não entra em conta"),
     (("regras", 7, "espera_ms"), "$sem_entrada * 1000", "que não existe"),
-    (("entradas", "cor_do_dano", "padrao"), "vermelho", "padrão #rrggbb"),
+    (("entradas", "cor_do_dano", "padrao"), "vermelho", "padrão #rrggbb ou jogador"),
 ], ids=["cor-que-nao-e-cor", "cor-fora-da-forma", "cor-na-conta", "entrada-que-falta",
         "padrao-da-cor-fora-da-forma"])
 def test_a_receita_recusa_a_cor_e_o_intervalo_fora_da_forma(onde: tuple[Any, ...], valor: Any,
@@ -329,10 +333,11 @@ def test_a_receita_recusa_a_cor_e_o_intervalo_fora_da_forma(onde: tuple[Any, ...
         ler_receita(json.dumps(bruto))
 
 
-def test_a_cor_mora_nos_efeitos_e_o_intervalo_no_susto_com_o_padrao_de_antes() -> None:
+def test_a_cor_mora_nos_efeitos_nasce_na_do_jogador_e_o_intervalo_no_susto() -> None:
     opcoes = _opcoes()
     cor, intervalo = opcoes["cor_do_dano"], opcoes["intervalo_do_susto"]
-    assert (cor["tipo"], cor["padrao"], cor["grupo"]) == ("cor", "#ff0000", "Efeitos")
+    assert (cor["tipo"], cor["padrao"], cor["grupo"]) == ("cor", "jogador", "Efeitos")
+    assert "vermelh" not in (cor["dica"] + opcoes["luz_do_dano"]["dica"]).lower()
     assert cor["aparece_com"] == {"luz_do_dano": True, "@presente": "cor_do_dano"}
     assert (intervalo["padrao"], intervalo["unidade"], intervalo["grupo"]) == (5, "s", "Efeitos")
     assert (cor["cartao"], intervalo["cartao"]) == ("Luz do dano", "Susto")

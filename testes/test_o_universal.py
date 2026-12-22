@@ -6,7 +6,17 @@ from collections.abc import Sequence
 from typing import Any
 
 import pytest
-from apoio import DOIS, QUATRO, QUATRO_CONTROLES, TRES, UM, EscritasDeMentira, Recusa
+from apoio import (
+    DOIS,
+    LUZ_FORTE,
+    QUATRO,
+    QUATRO_CONTROLES,
+    TRES,
+    UM,
+    EscritasDeMentira,
+    Recusa,
+    rgb_de,
+)
 from apoio import vibracao_do_jogo as vibracao
 
 import servidor
@@ -207,22 +217,40 @@ def tela(dano: float, t_s: float) -> Evento:
                                              "tremor": 0.0, "saturacao": 0.5})
 
 
-def test_o_dano_na_tela_pinta_de_vermelho_todos_os_controles_e_o_fraco_nao() -> None:
+def test_o_dano_na_tela_acende_cada_controle_na_cor_forte_do_jogador_e_o_fraco_nao() -> None:
     motor, porta = _universal(QUATRO_CONTROLES, {"sentido_tela": True}), EscritasDeMentira()
     _correr(motor, porta, 3000, [(500, tela(0.3, 0.5)), (1000, tela(0.8, 1.0)),
                                  (1100, tela(0.9, 1.1)), (2000, tela(0.1, 2.0))])
-    vermelhos = [(round(t), p["uniq"]) for t, p in porta.de("luz.set") if p["rgb"] == [255, 0, 0]]
-    assert {u for _, u in vermelhos} == {UM, DOIS, TRES, QUATRO}
-    assert {t for t, _ in vermelhos} == {1000}
+    acesos = [(round(t), p["uniq"]) for t, p in porta.de("luz.set")
+              if p["rgb"] == rgb_de(LUZ_FORTE[p["uniq"]])]
+    assert len(acesos) == len(porta.de("luz.set"))
+    assert {u for _, u in acesos} == {UM, DOIS, TRES, QUATRO}
+    assert {t for t, _ in acesos} == {1000}
 
 
-def test_a_rajada_de_rumble_pinta_de_vermelho_so_o_controle_que_levou_de_p1_a_p4() -> None:
+@pytest.mark.parametrize("opcoes", [{}, {"cor_do_dano": "jogador"}, {"cor_do_dano": "#00ff00"}],
+                         ids=["sem-escolha", "jogador", "escolhida"])
+def test_na_mesa_misturada_a_luz_do_dano_e_a_do_jogador_e_sem_ela_branca(
+        opcoes: dict[str, Any]) -> None:
+    mesa = [{**QUATRO_CONTROLES[3], "jogador": 1}, {"uniq": DOIS, "jogador": 4},
+            QUATRO_CONTROLES[0], {**QUATRO_CONTROLES[2], "luz_forte_do_jogador": "cinza"}]
+    motor, porta = _universal(mesa, {"sentido_tela": True, **opcoes}), EscritasDeMentira()
+    _correr(motor, porta, 1500, [(1000, tela(0.8, 1.0))])
+    acesos = {p["uniq"]: p["rgb"] for _, p in porta.de("luz.set")}
+    if opcoes.get("cor_do_dano", "jogador") != "jogador":
+        assert acesos == {u: [0, 255, 0] for u in (QUATRO, DOIS, UM, TRES)}
+        return
+    assert acesos == {QUATRO: rgb_de(LUZ_FORTE[QUATRO]), UM: rgb_de(LUZ_FORTE[UM]),
+                      DOIS: [255, 255, 255], TRES: [255, 255, 255]}
+
+
+def test_a_rajada_de_rumble_acende_a_cor_do_jogador_so_no_controle_que_levou_de_p1_a_p4() -> None:
     motor, porta = _universal(QUATRO_CONTROLES), EscritasDeMentira()
     linha = [(t, rumble(TRES, 230)) for t in (1000, 1100, 1200, 1300, 1400)]
     linha += [(1500, rumble(TRES, 0)), (2000, som("direito", 0.5, 2.0))]
     _correr(motor, porta, 2600, linha)
     assert {p["uniq"] for _, p in porta.de("luz.set")} == {TRES}
-    assert porta.de("luz.set")[0][1]["rgb"] == [255, 0, 0]
+    assert porta.de("luz.set")[0][1]["rgb"] == rgb_de(LUZ_FORTE[TRES])
     assert {u for u in (UM, DOIS, TRES, QUATRO) if any(f for t, _, f in _motores(porta, u)
                                                         if t >= 2000)} == {UM, DOIS, TRES, QUATRO}
 

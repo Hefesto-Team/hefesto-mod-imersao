@@ -4,7 +4,17 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from apoio import DOIS, QUATRO, QUATRO_CONTROLES, RAIZ, TRES, UM, EscritasDeMentira
+from apoio import (
+    DOIS,
+    LUZ_FORTE,
+    QUATRO,
+    QUATRO_CONTROLES,
+    RAIZ,
+    TRES,
+    UM,
+    EscritasDeMentira,
+    rgb_de,
+)
 from test_o_universal import Evento, _correr, som
 
 import servidor
@@ -14,7 +24,8 @@ from receita.formato import Receita, ler_receita
 
 ARQUIVO = RAIZ / "receitas" / "estudadas" / "dont-scream-together.json"
 CHAVE = "steam_app_2692990"
-AZUL, LARANJA, VERMELHO = [0, 64, 255], [255, 128, 0], [255, 0, 0]
+AZUL, LARANJA = [0, 64, 255], [255, 128, 0]
+NO_LIMITE = {u: rgb_de(c) for u, c in LUZ_FORTE.items()}
 
 
 def _copia_dos_niveis(mesa: list[str], picos: dict[str, Any], mudos: dict[str, bool | None],
@@ -96,9 +107,9 @@ def test_a_receita_e_do_jogo_sem_memoria_le_so_o_nivel_e_a_biblioteca_a_escolhe(
 
 def test_a_voz_que_sobe_esquenta_a_luz_e_aperta_o_tato_antes_do_limite_e_volta_ao_calmo() -> None:
     porta = EscritasDeMentira(com_haptica=True, com_som=True)
-    _correr(_motor([{"uniq": UM, "jogador": 1}]), porta, 10_000, _rampa(UM, [UM]))
+    _correr(_motor(QUATRO_CONTROLES[:1]), porta, 10_000, _rampa(UM, [UM]))
     luzes, tatos = _aviso(porta, UM)
-    assert luzes == [(1000, AZUL, 1500), (2500, LARANJA, 1500), (4000, VERMELHO, 1500)]
+    assert luzes == [(1000, AZUL, 1500), (2500, LARANJA, 1500), (4000, NO_LIMITE[UM], 1500)]
     assert [(t, f, b) for t, f, b in tatos if f > 0][:2] == [(2500, 0.5, 100), (4000, 0.8, 150)]
     assert (6000, 0.5, 100) in tatos
     assert tatos[-1] == (7000, 0.0, 100)
@@ -107,11 +118,11 @@ def test_a_voz_que_sobe_esquenta_a_luz_e_aperta_o_tato_antes_do_limite_e_volta_a
 
 def test_com_dois_controles_so_o_que_o_jogo_escuta_sente_o_aviso_e_o_que_grita_fora_nao() -> None:
     porta = EscritasDeMentira(com_haptica=True, com_som=True)
-    controles = [{"uniq": UM, "jogador": 1}, {"uniq": DOIS, "jogador": 2}]
+    controles = QUATRO_CONTROLES[:2]
     _correr(_motor(controles), porta, 10_000, _rampa(DOIS, [UM, DOIS], grito_dos_outros=0.9))
     assert _aviso(porta, UM) == ([], [])
     luzes, tatos = _aviso(porta, DOIS)
-    assert [rgb for _, rgb, _ in luzes] == [AZUL, LARANJA, VERMELHO]
+    assert [rgb for _, rgb, _ in luzes] == [AZUL, LARANJA, NO_LIMITE[DOIS]]
     assert max(f for _, f, _ in tatos) == 0.8
 
 
@@ -129,8 +140,8 @@ def test_o_grito_de_repente_acende_a_luz_do_limite_e_o_coracao_rapido_de_uma_vez
     for t in range(0, 4000, 250):
         linha += _microfone(t, {UM: 0.8 if 1000 <= t < 3000 else 0.0}, {UM: True})
     porta = EscritasDeMentira(com_haptica=True, com_som=True)
-    _correr(_motor([{"uniq": UM, "jogador": 1}]), porta, 4000, linha)
-    assert _aviso(porta, UM) == ([(1000, VERMELHO, 1500)], [(1000, 0.8, 150), (3000, 0.0, 150)])
+    _correr(_motor(QUATRO_CONTROLES[:1]), porta, 4000, linha)
+    assert _aviso(porta, UM) == ([(1000, NO_LIMITE[UM], 1500)], [(1000, 0.8, 150), (3000, 0.0, 150)])
 
 
 def test_a_troca_do_microfone_na_lista_do_jogo_leva_o_aviso_ao_controle_novo() -> None:
@@ -138,7 +149,7 @@ def test_a_troca_do_microfone_na_lista_do_jogo_leva_o_aviso_ao_controle_novo() -
     for t in range(0, 6000, 250):
         linha += _microfone(t, {UM: 0.5, DOIS: 0.5}, {UM: t < 3000, DOIS: t >= 3000})
     porta = EscritasDeMentira(com_haptica=True, com_som=True)
-    controles = [{"uniq": UM, "jogador": 1}, {"uniq": DOIS, "jogador": 2}]
+    controles = QUATRO_CONTROLES[:2]
     _correr(_motor(controles), porta, 6000, linha)
     luzes_um, tatos_um = _aviso(porta, UM)
     luzes_dois, tatos_dois = _aviso(porta, DOIS)
@@ -149,7 +160,7 @@ def test_a_troca_do_microfone_na_lista_do_jogo_leva_o_aviso_ao_controle_novo() -
 
 def test_na_porta_sem_haptica_o_coracao_do_aviso_bate_no_motor_so_do_controle_do_jogo() -> None:
     porta = EscritasDeMentira(com_haptica=False, com_som=True)
-    controles = [{"uniq": UM, "jogador": 1}, {"uniq": DOIS, "jogador": 2}]
+    controles = QUATRO_CONTROLES[:2]
     _correr(_motor(controles), porta, 10_000, _rampa(DOIS, [UM, DOIS], grito_dos_outros=0.9))
     assert {p["uniq"] for _, p in porta.de("vibracao.set")} == {DOIS}
     batidas = [(round(t), p["forte"]) for t, p in porta.de("vibracao.set") if p["forte"] > 0]
@@ -163,14 +174,14 @@ def test_o_microfone_mudo_e_o_jogo_que_nao_se_sabe_nao_avisam() -> None:
         for t in range(0, 4000, 250):
             linha += _microfone(t, {UM: 0.9}, {UM: do_jogo}, {UM: mudo})
         porta = EscritasDeMentira(com_haptica=True, com_som=True)
-        _correr(_motor([{"uniq": UM, "jogador": 1}]), porta, 4000, linha)
+        _correr(_motor(QUATRO_CONTROLES[:1]), porta, 4000, linha)
         assert not porta.escritas, (do_jogo, mudo)
 
 
 def test_a_janela_muda_o_aviso_a_luz_desligada_o_coracao_em_zero_e_o_clima_mais_alto() -> None:
     def correr(opcoes: dict[str, Any]) -> tuple[list[Any], list[Any]]:
         porta = EscritasDeMentira(com_haptica=True, com_som=True)
-        _correr(_motor([{"uniq": UM, "jogador": 1}], opcoes), porta, 10_000, _rampa(UM, [UM]))
+        _correr(_motor(QUATRO_CONTROLES[:1], opcoes), porta, 10_000, _rampa(UM, [UM]))
         return _aviso(porta, UM)
 
     assert correr({"luz_do_dano": False})[0] == []
@@ -183,7 +194,7 @@ def test_a_janela_muda_o_aviso_a_luz_desligada_o_coracao_em_zero_e_o_clima_mais_
 
 def test_o_estalo_forte_do_jogo_da_o_susto_no_alto_falante_de_todos_com_o_intervalo() -> None:
     porta = EscritasDeMentira(com_haptica=True, com_som=True)
-    controles = [{"uniq": UM, "jogador": 1}, {"uniq": DOIS, "jogador": 2}]
+    controles = QUATRO_CONTROLES[:2]
     linha = [(1000, som("direito", 0.45, 1.0)), (3000, som("esquerdo", 0.45, 3.0)),
              (7000, som("esquerdo", 0.45, 7.0))]
     _correr(_motor(controles), porta, 8000, linha)

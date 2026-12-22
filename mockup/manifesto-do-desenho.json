@@ -341,7 +341,7 @@
       "aparece_com": {
         "@presente": "luz_do_dano"
       },
-      "dica": "A barra de luz fica vermelha no dano",
+      "dica": "A barra de luz acende no dano",
       "cartao": "Luz do dano",
       "canal": "luz"
     },
@@ -349,13 +349,13 @@
       "id": "cor_do_dano",
       "rotulo": "Cor",
       "tipo": "cor",
-      "padrao": "#ff0000",
+      "padrao": "jogador",
       "grupo": "Efeitos",
       "aparece_com": {
         "luz_do_dano": true,
         "@presente": "cor_do_dano"
       },
-      "dica": "A cor da barra de luz no dano",
+      "dica": "Sem escolha, a cor do jogador, mais forte",
       "cartao": "Luz do dano"
     },
     {

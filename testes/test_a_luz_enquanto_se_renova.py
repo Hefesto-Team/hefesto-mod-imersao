@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from apoio import DOIS, QUATRO, QUATRO_CONTROLES, TRES, UM, EscritasDeMentira
-from test_a_receita_dont_scream_together import ARQUIVO, VERMELHO, _microfone, _rampa
+from test_a_receita_dont_scream_together import ARQUIVO, NO_LIMITE, _microfone, _rampa
 from test_o_universal import TIQUE, Evento, _correr
 
 from motor.arbitragem import Pedido
@@ -51,7 +51,7 @@ def test_a_luz_enquanto_se_renova_no_prazo_ate_a_regra_acabar_de_p1_a_p4(quem: s
     renovadas = [(t, ate) for t, rgb, ate in luzes if ate == ATE_MS_DO_CONTINUO]
     assert len(renovadas) >= 4, luzes
     assert round(renovadas[0][0]) == GRITO_MS[0]
-    assert all(rgb == VERMELHO for _, rgb, _ in luzes)
+    assert all(rgb == NO_LIMITE[quem] for _, rgb, _ in luzes)
     instantes = [t for t, _ in renovadas]
     assert max(b - a for a, b in pairwise(instantes)) <= RENOVA_MS + TIQUE
     assert instantes[-1] + ATE_MS_DO_CONTINUO >= GRITO_MS[1]
@@ -66,7 +66,7 @@ def test_a_regra_que_acaba_solta_a_luz_no_mesmo_tique_com_ate_ms_de_um(devolve: 
     assert {p["uniq"] for _, p in porta.de("luz.set")} == {quem}
     luzes = _luzes(porta, quem)
     t_fim, rgb, ate = luzes[-1]
-    assert (round(t_fim), rgb, ate) == (GRITO_MS[1], VERMELHO, 1)
+    assert (round(t_fim), rgb, ate) == (GRITO_MS[1], NO_LIMITE[quem], 1)
     assert [ate for _, _, ate in luzes].count(1) == 1
     assert not [t for t, _, _ in luzes if t > t_fim]
 
@@ -77,21 +77,21 @@ def test_a_extensao_que_sai_solta_a_luz_enquanto_na_hora() -> None:
     assert _luzes(porta, UM)[-1][2] == ATE_MS_DO_CONTINUO
     porta.agora = 5001.0
     asyncio.run(saida.soltar_tudo(5001.0))
-    assert _luzes(porta, UM)[-1] == (5001.0, VERMELHO, 1)
+    assert _luzes(porta, UM)[-1] == (5001.0, NO_LIMITE[UM], 1)
 
 
 def test_a_luz_com_dura_ms_segue_com_as_tres_escritas_de_hoje() -> None:
     from test_a_receita_dont_scream_together import _motor
 
     porta = EscritasDeMentira(com_haptica=True, com_som=True)
-    _correr(_motor([{"uniq": UM, "jogador": 1}]), porta, 10_000, _rampa(UM, [UM]))
+    _correr(_motor(QUATRO_CONTROLES[:1]), porta, 10_000, _rampa(UM, [UM]))
     assert [(round(t), ate) for t, _, ate in _luzes(porta, UM)] == [
         (1000, 1500), (2500, 1500), (4000, 1500)]
 
 
 def _luz_viva() -> dict[tuple[str, str, str], Pedido]:
     pedido = Pedido(UM, "luz", "-", "luz_no_limite", 1.0, 0, 0.0, 0,
-                    {"rgb": VERMELHO, "brilho": 1.0})
+                    {"rgb": NO_LIMITE[UM], "brilho": 1.0})
     return {pedido.vaga: pedido}
 
 

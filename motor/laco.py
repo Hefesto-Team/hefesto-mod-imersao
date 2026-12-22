@@ -17,13 +17,20 @@ from motor.estados import Acumulador, Estado, continua_com_histerese
 from motor.saida import Saida
 from receita import expressao
 from receita import impressao as impressoes
-from receita.formato import COR, DURA_DO_RECORTE_MS, TOPICOS_POR_CONTROLE, Receita
+from receita.formato import (
+    COR,
+    COR_DO_JOGADOR,
+    DURA_DO_RECORTE_MS,
+    TOPICOS_POR_CONTROLE,
+    Receita,
+)
 
 HZ = 60
 QUASE_ZERO = 1e-3
 DURACAO_MINIMA_MS = 250.0
 REGRA_DO_TESTE = -1
 PRIORIDADE_DO_TESTE = 100
+COR_SEM_O_JOGADOR = "#ffffff"
 DERIVADO_DO_CLIMA = "tensao"
 ENTRADA_DO_CLIMA = "clima"
 _LADOS = {"esquerdo": -1.0, "direito": 1.0}
@@ -113,6 +120,7 @@ class Motor:
         self.sem_do_estilo: frozenset[str] = frozenset()
         self.escala_do_estilo: dict[str, float] = {}
         self.jogadores: dict[str, int] = {}
+        self.luzes_dos_jogadores: dict[str, str] = {}
         self.calados: frozenset[str] = frozenset()
         self.sem_gatilho: frozenset[str] = frozenset()
         self.niveis: dict[str, tuple[float, float]] = {}
@@ -176,6 +184,10 @@ class Motor:
     def controles(self, lista: list[dict[str, Any]]) -> None:
         self.jogadores = {c["uniq"]: int(c.get("jogador") or 0) for c in lista
                           if isinstance(c.get("uniq"), str)}
+        self.luzes_dos_jogadores = {
+            c["uniq"]: c["luz_forte_do_jogador"] for c in lista
+            if isinstance(c.get("uniq"), str) and isinstance(c.get("luz_forte_do_jogador"), str)
+            and COR.fullmatch(c["luz_forte_do_jogador"])}
         for leitura in self.leituras.values():
             leitura.esquecer(self.jogadores.keys())
         self.acordar()
@@ -475,12 +487,15 @@ class Motor:
             valor = padrao
         return min(maximo, max(minimo, float(valor)))
 
-    def _cor(self, cor: str) -> str:
+    def _cor(self, cor: str, uniq: str) -> str:
         if not cor.startswith("$"):
             return cor
         padrao = str(self.receita.secao("entradas").get(cor[1:], {}).get("padrao", "#000000"))
         valor = self.opcoes.get(cor[1:])
-        return valor if isinstance(valor, str) and COR.match(valor) else padrao
+        escolhida = valor if isinstance(valor, str) and COR.match(valor) else padrao
+        if escolhida != COR_DO_JOGADOR:
+            return escolhida
+        return self.luzes_dos_jogadores.get(uniq, COR_SEM_O_JOGADOR)
 
     def _pedidos(self, ativa: Ativacao) -> list[Pedido]:
         efeito = self.receita.secao("efeitos")[ativa.efeito]
@@ -490,7 +505,7 @@ class Motor:
             return []
         prioridade = (PRIORIDADE_DO_TESTE if ativa.regra == REGRA_DO_TESTE
                       else int(self.receita.regras[ativa.regra].get("prioridade", 0)))
-        montados: dict[float, tuple[float, dict[str, Any], list[str]] | None] = {}
+        montados: dict[tuple[float, str], tuple[float, dict[str, Any], list[str]] | None] = {}
         pedidos: list[Pedido] = []
         for uniq in self._alvos_de_agora(ativa):
             if not self._sente(uniq, canal):
@@ -499,9 +514,11 @@ class Motor:
             escala = geral * (volume_do_controle if canal == "som" else forca_do_controle)
             if self.receita.universal:
                 escala *= self.escala_do_estilo.get(ativa.efeito, 1.0)
-            if escala not in montados:
-                montados[escala] = self._montar_o_pedido(ativa, efeito, canal, escala)
-            montado = montados[escala]
+            tinta = self._cor(efeito["cor"], uniq) if canal == "luz" else ""
+            if (escala, tinta) not in montados:
+                montados[(escala, tinta)] = self._montar_o_pedido(ativa, efeito, canal, escala,
+                                                                  tinta)
+            montado = montados[(escala, tinta)]
             if montado is None:
                 continue
             forca, params, lados = montado
@@ -510,7 +527,8 @@ class Motor:
         return pedidos
 
     def _montar_o_pedido(self, ativa: Ativacao, efeito: dict[str, Any], canal: str,
-                         escala: float) -> tuple[float, dict[str, Any], list[str]] | None:
+                         escala: float, tinta: str = "",
+                         ) -> tuple[float, dict[str, Any], list[str]] | None:
         if escala <= 0:
             return None
         caminho = ("efeitos", ativa.efeito)
@@ -552,7 +570,7 @@ class Motor:
             self._com_prazo(params, ativa, efeito)
         elif canal == "luz":
             brilho = float(efeito.get("brilho", 1.0)) * escala
-            cor = self._cor(efeito["cor"])
+            cor = tinta
             forca = catalogo.forca_da_luz(cor, brilho)
             params.update(rgb=catalogo.rgb(cor), brilho=brilho)
             self._com_prazo(params, ativa, efeito)

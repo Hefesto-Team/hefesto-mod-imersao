@@ -17,7 +17,7 @@
     "golpe_com_lado": {"rotulo": "Golpe com lado", "tipo": "deslizante", "minimo": 0,
                        "maximo": 100, "padrao": 70},
     "luz_do_dano": {"rotulo": "Luz do dano", "tipo": "ligado", "padrao": true},
-    "cor_do_dano": {"rotulo": "Cor do dano", "tipo": "cor", "padrao": "#ff0000"},
+    "cor_do_dano": {"rotulo": "Cor do dano", "tipo": "cor", "padrao": "jogador"},
     "susto_no_alto_falante": {"rotulo": "Susto no alto-falante", "tipo": "ligado",
                               "padrao": true},
     "susto_no_tato": {"rotulo": "Susto no tato", "tipo": "ligado", "padrao": true},

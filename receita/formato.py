@@ -22,6 +22,7 @@ BUILD = re.compile(r"[0-9]{1,12}")
 CAMPO_DO_EVENTO = re.compile(r"[a-z_][a-z0-9_]*(?:\.[a-z0-9_]+){0,3}")
 NOME_DO_EVENTO = re.compile(r"[a-z][a-z0-9_.]{0,39}")
 COR = re.compile(r"#[0-9a-fA-F]{6}")
+COR_DO_JOGADOR = "jogador"
 COR_DA_ENTRADA = re.compile(r"\$[a-z][a-z0-9_]*")
 HEXA = re.compile(r"0x[0-9a-fA-F]{1,16}")
 NOME_DA_PONTE = re.compile(r"[a-z][a-z0-9_]{0,31}")
@@ -706,8 +707,10 @@ def _semantica(dados: dict[str, Any], erros: Erros) -> Receita:
                     erros.append(((*caminho, campo), "a entrada de escolha não tem faixa"))
             continue
         if entrada["tipo"] == "cor":
-            if not isinstance(entrada["padrao"], str) or not COR.fullmatch(entrada["padrao"]):
-                erros.append(((*caminho, "padrao"), "a entrada de cor tem padrão #rrggbb"))
+            if not isinstance(entrada["padrao"], str) or not (
+                    COR.fullmatch(entrada["padrao"]) or entrada["padrao"] == COR_DO_JOGADOR):
+                erros.append(((*caminho, "padrao"),
+                              f"a entrada de cor tem padrão #rrggbb ou {COR_DO_JOGADOR}"))
             for campo in ("minimo", "maximo"):
                 if campo in entrada:
                     erros.append(((*caminho, campo), "a entrada de cor não tem faixa"))

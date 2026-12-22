@@ -14,7 +14,13 @@ if str(RAIZ) not in sys.path:
 
 RECEITAS = RAIZ / "testes" / "receitas"
 UM, DOIS, TRES, QUATRO = (f"aa:bb:cc:00:00:0{n}" for n in range(1, 5))
-QUATRO_CONTROLES = [{"uniq": u, "jogador": j} for j, u in enumerate((UM, DOIS, TRES, QUATRO), 1)]
+LUZ_FORTE = {UM: "#4d4dff", DOIS: "#ff4d4d", TRES: "#4dff4d", QUATRO: "#ff4da6"}
+QUATRO_CONTROLES = [{"uniq": u, "jogador": j, "luz_forte_do_jogador": LUZ_FORTE[u]}
+                    for j, u in enumerate((UM, DOIS, TRES, QUATRO), 1)]
+
+
+def rgb_de(hexa: str) -> list[int]:
+    return [int(hexa[i:i + 2], 16) for i in (1, 3, 5)]
 PERMISSOES_DO_MANIFESTO = frozenset(
     json.loads((RAIZ / "hefesto-mod.json").read_text(encoding="utf-8"))["permissoes"])
 

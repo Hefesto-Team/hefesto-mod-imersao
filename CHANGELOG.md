@@ -17,6 +17,7 @@
 - «Ver a tela» vira um cartão do que ele escuta, ligado pelo nome como os outros: os botões «Ver a tela» e «Parar de ver» saem, a leitura dele acende a figura enquanto a extensão vê, e trocar ou fechar o jogo o desliga.
 - O cartão «Impacto nos gatilhos» perde o Estilo próprio: mostra o L2 e o R2 do estilo escolhido no alto da janela (ou o do jogo, em «Pelo jogo»), e o «Testar» toca esse mesmo par.
 - No cartão de cada controle, a Força e o Volume viram deslizantes de 0 a 100 (passo 25) no lugar das fileiras de botões, e o cartão leva o jogador, que a janela usa para pintar a borda na cor do plástico; o nível que chega fora do passo vai ao mais perto.
+- A luz do dano nasce na cor do jogador de cada controle, mais forte (o matiz dele na luz 0,65 e na saturação cheia), de P1 a P4, no lugar do vermelho fixo; o controle de quem escolheu uma cor segue nela. A entrada de cor aceita o padrão `jogador`, que a lista do Hefesto resolve pelo `luz_forte_do_jogador` de cada controle; sem ele, a luz sai branca. O aviso do limite no Don't Scream Together segue a mesma cor. Pede o Hefesto que entrega o `luz_forte_do_jogador`.
 
 ### Decidido por delegação em 20/12/2026, a validar
 
