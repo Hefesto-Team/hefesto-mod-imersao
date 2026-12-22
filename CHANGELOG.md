@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima
+## 0.6.2 (21/12/2026)
 
 - O Kena: Bridge of Spirits ganha receita: mirar com o L2 põe o arco no R2, a corda estica no fim do puxão e o disparo estala ao soltar.
 - O cartão «Arco» traz o L2 ao mirar, a força e o tipo da corda esticada e o disparo.
