@@ -39,14 +39,20 @@ escudo, apare um golpe. A ponte anota em
 `compatdata/<appid>/pfx/drive_c/users/steamuser/AppData/Local/Temp/hefesto-ponte-descoberta-<appid>.jsonl`:
 
 - `personagem`, `mundo` e as quatro linhas `motor` (os deslocamentos do World ao personagem);
-- uma linha `campo` por candidato, com o `dono` (`pawn` ou `comp:<Componente>`), o `tipo_valor`, o
-  `desloc` e, no booleano guardado num bit, a `mascara`;
+- uma linha `componente` ou `objeto` por objeto que a descoberta segue a partir do personagem, com o
+  `dono`, o `endereco` e os `saltos`: os componentes, o `PlayerState`, o `Controller` e os arranjos de
+  objetos, até dois saltos (`saltos` no `config.lua`), cada endereço uma vez só e só o que é do mundo
+  do jogo (o ator, o componente e o que diz morar no mesmo mundo; um recurso como a malha fica de fora);
+- uma linha `campo` por candidato, com o `dono` (`pawn`, `comp:<Componente>` ou o caminho do objeto,
+  como `pawn.PlayerState.Atributos[1]`), o `tipo_valor`, o `desloc` (só no `pawn` e no componente
+  dele, os que o caçador sabe montar) e, no booleano guardado num bit, a `mascara`;
 - uma linha `mudou` a cada valor que anda. O campo que muda junto com o gesto é o sinal.
 - uma linha `conteiner` por estrutura, arranjo ou mapa dos componentes; a descoberta abre a estrutura
   (dois níveis) e os primeiros 8 itens do arranjo, e o campo de dentro ganha o caminho
   (`Vida.Atual`, `Cargas[1].Atual`). O mapa só abre num UE4SS que o lê em Lua (o v3.0.1 não lê);
 - uma linha `vida` quando um número cai junto com um sinal de dano (um campo com `hit`, `damage` ou
-  `hurt` no nome ou no dono), com o `de`, o `para`, o `sinal`, as `vezes` e as quedas `sem_dano`. A vida
+  `hurt` no nome ou no dono), com o `de`, o `para`, o `sinal`, as `vezes`, as quedas `sem_dano` e o
+  `caminho_do_mapa`, pronto para o `caminho` de `jogos/<appid>.lua` (degrau B2). A vida
   é a que cai em todo dano e nunca fora dele. O sinal nunca é vida, nem a trilha de uma timeline
   (`<Timeline>_<Trilha>_<GUID>`); curvas, timers e o quadro do UberGraph ficam de fora; a queda de um
   valor que acabou de subir não conta, e a que volta ao de antes dentro da janela sai numa linha

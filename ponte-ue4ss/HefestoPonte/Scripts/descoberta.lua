@@ -19,6 +19,7 @@ Descoberta.MOTOR = {
 Descoberta.PADRAO = {
     teto_ms = 1, intervalo_ms = 250, prazo_ms = 10 * 60 * 1000, janela_ms = 2000,
     parar_com_a_vida = 3, teto_de_candidatos = 6000, teto_de_itens = 8, profundidade = 2,
+    saltos = 2,
     sinais = {"hit", "damage", "hurt"}, sinais_de_fora = {"deal", "multihit", "hitpoint"},
     estruturas_de_fora = {},
 }
@@ -181,6 +182,22 @@ local function bate(nome, padroes)
     return false
 end
 
+local function caminho_lua(antes, passos)
+    local partes = {}
+    for _, lista in ipairs({antes, passos}) do
+        for _, passo in ipairs(lista) do
+            if type(passo) == "number" then
+                partes[#partes + 1] = tostring(passo)
+            elseif type(passo) == "string" then
+                partes[#partes + 1] = "'" .. passo .. "'"
+            else
+                return nil
+            end
+        end
+    end
+    return "{" .. table.concat(partes, ", ") .. "}"
+end
+
 local function com(passos, mais)
     local copia = {table.unpack(passos)}
     copia[#copia + 1] = mais
@@ -277,6 +294,9 @@ function Descoberta:_candidato(c)
     if not (c.anotado or c.sinal or c.vida) then
         return
     end
+    if c.origem and not c.origem.rasa then
+        c.desloc = nil
+    end
     c.ultimo = Descoberta.ler(c.raiz, c.passos)
     if c.anotado then
         self:_linha_de_campo(c)
@@ -295,7 +315,12 @@ function Descoberta:_itens(base, d, conteiner, nivel)
     local interno = d.interno
     local folha = interno and Descoberta.TIPOS[interno.classe]
     local estrutura = interno and interno.classe == "StructProperty" and interno.estrutura
-    if (interno and not (folha or estrutura)) or (estrutura and self.fora[nome_de(estrutura)]) then
+    local objetos = interno and interno.classe == "ObjectProperty" and conteiner == "arranjo"
+    if objetos then
+        if base.origem.saltos >= self.saltos then
+            return
+        end
+    elseif (interno and not (folha or estrutura)) or (estrutura and self.fora[nome_de(estrutura)]) then
         return
     end
     local valor = seguir(base.raiz, base.passos)
@@ -310,7 +335,7 @@ function Descoberta:_itens(base, d, conteiner, nivel)
         end)
         n = ok and n or nil
     end
-    local aberto = n ~= nil and (folha ~= nil or estrutura ~= nil)
+    local aberto = n ~= nil and (folha ~= nil or estrutura ~= nil or objetos == true)
     self:_conteiner(base, d, conteiner, n, aberto)
     if not aberto then
         return
@@ -320,15 +345,18 @@ function Descoberta:_itens(base, d, conteiner, nivel)
         local passo = conteiner == "arranjo" and i or {n = i}
         local rotulo = conteiner == "arranjo" and ("[" .. i .. "]") or ("{" .. i .. "}")
         local item = {raiz = base.raiz, dono = base.dono, comp_desloc = base.comp_desloc,
-                      passos = com(base.passos, passo), campo = base.campo .. rotulo}
-        if folha then
+                      passos = com(base.passos, passo), campo = base.campo .. rotulo,
+                      origem = base.origem}
+        if objetos then
+            self.fila[#self.fila + 1] = item
+        elseif folha then
             self:_candidato({raiz = item.raiz, dono = item.dono, campo = item.campo,
                              passos = item.passos, tipo_valor = folha,
-                             comp_desloc = item.comp_desloc})
+                             comp_desloc = item.comp_desloc, origem = item.origem})
         else
             for _, filho in ipairs(filhos) do
                 self:_entrada({raiz = item.raiz, dono = item.dono, comp_desloc = item.comp_desloc,
-                               passos = com(item.passos, filho.nome),
+                               passos = com(item.passos, filho.nome), origem = item.origem,
                                campo = item.campo .. "." .. filho.nome}, filho, nivel + 1)
             end
         end
@@ -341,7 +369,14 @@ function Descoberta:_entrada(base, d, nivel)
     if tipo then
         self:_candidato({raiz = base.raiz, dono = base.dono, campo = base.campo,
                          passos = base.passos, tipo_valor = tipo, mascara = d.mascara,
-                         desloc = base.desloc, comp_desloc = base.comp_desloc})
+                         desloc = base.desloc, comp_desloc = base.comp_desloc,
+                         origem = base.origem})
+        return
+    end
+    if d.classe == "ObjectProperty" then
+        if nivel == 1 and base.origem.saltos < self.saltos then
+            self.fila[#self.fila + 1] = base
+        end
         return
     end
     if nivel > self.profundidade then
@@ -355,7 +390,7 @@ function Descoberta:_entrada(base, d, nivel)
         self:_conteiner(base, d, "estrutura", #filhos, true)
         for _, filho in ipairs(filhos) do
             self:_entrada({raiz = base.raiz, dono = base.dono, comp_desloc = base.comp_desloc,
-                           passos = com(base.passos, filho.nome),
+                           passos = com(base.passos, filho.nome), origem = base.origem,
                            campo = base.campo .. "." .. filho.nome,
                            desloc = base.desloc and filho.desloc and base.desloc + filho.desloc},
                           filho, nivel + 1)
@@ -368,7 +403,8 @@ function Descoberta:_entrada(base, d, nivel)
     end
 end
 
-function Descoberta:_objeto(objeto, dono, comp_desloc)
+function Descoberta:_objeto(objeto, origem)
+    local dono = origem.dono
     local propriedades = Descoberta.propriedades(objeto)
     self:_achar_trilhas(objeto, dono, propriedades)
     for _, d in ipairs(propriedades) do
@@ -378,7 +414,8 @@ function Descoberta:_objeto(objeto, dono, comp_desloc)
         self.onde = dono .. "." .. d.nome
         local ok, erro = pcall(self._entrada, self, {raiz = objeto, dono = dono, campo = d.nome,
                                                      passos = {d.nome}, desloc = d.desloc,
-                                                     comp_desloc = comp_desloc}, d, 1)
+                                                     comp_desloc = origem.comp_desloc,
+                                                     origem = origem}, d, 1)
         if not ok then
             self:_erro(self.onde, erro)
         end
@@ -387,32 +424,46 @@ function Descoberta:_objeto(objeto, dono, comp_desloc)
     return true
 end
 
-function Descoberta:_componentes(personagem)
-    for _, d in ipairs(Descoberta.propriedades(personagem)) do
-        if not Leitura.vivo(personagem) then
-            return false
-        end
-        if d.classe == "ObjectProperty" then
-            self.onde = "pawn." .. d.nome
-            local ok, erro = pcall(function()
-                local lido, valor = pcall(function() return personagem[d.nome] end)
-                local componente = lido and Leitura.vivo(valor) and select(2, pcall(function()
-                    return valor:IsA("/Script/Engine.ActorComponent")
-                end))
-                if componente == true then
-                    local desloc = hexa(d.desloc)
-                    self:anotar({tipo = "componente", campo = d.nome, desloc = desloc,
-                                 classe = valor:GetClass():GetFullName()})
-                    self:_objeto(valor, "comp:" .. d.nome, d.desloc)
-                end
-            end)
-            if not ok then
-                self:_erro(self.onde, erro)
-            end
-        end
-        self:_folego()
+local function e_um(objeto, classe)
+    local ok, sim = pcall(function() return objeto:IsA(classe) end)
+    return ok and sim == true
+end
+
+function Descoberta:_do_mundo(objeto)
+    if e_um(objeto, "/Script/Engine.Actor") then
+        return true
     end
-    return true
+    local ok, mundo = pcall(function() return objeto:GetWorld() end)
+    return ok and Leitura.vivo(mundo) and hexa(chamar(mundo, "GetAddress")) == self.mundo
+end
+
+function Descoberta:_seguir_objeto(base)
+    local valor = seguir(base.raiz, base.passos)
+    if not Leitura.vivo(valor) then
+        return
+    end
+    local endereco = chamar(valor, "GetAddress")
+    if endereco == nil or self.visitados[endereco] then
+        return
+    end
+    local componente = e_um(valor, "/Script/Engine.ActorComponent")
+    if not (componente or self:_do_mundo(valor)) then
+        return
+    end
+    self.visitados[endereco] = true
+    local pai = base.origem
+    local saltos = pai.saltos + 1
+    local rasa = componente and saltos == 1
+    local dono = rasa and ("comp:" .. base.campo) or (pai.dono .. "." .. base.campo)
+    local caminho = {table.unpack(pai.caminho)}
+    for _, passo in ipairs(base.passos) do
+        caminho[#caminho + 1] = passo
+    end
+    self:anotar({tipo = componente and "componente" or "objeto", dono = dono, campo = base.campo,
+                 desloc = hexa(base.desloc), endereco = hexa(endereco), saltos = saltos,
+                 classe = chamar(chamar(valor, "GetClass"), "GetFullName")})
+    self:_objeto(valor, {dono = dono, caminho = caminho, saltos = saltos, rasa = rasa,
+                         comp_desloc = rasa and base.desloc or nil})
 end
 
 function Descoberta:_mundo(personagem)
@@ -444,14 +495,36 @@ end
 
 function Descoberta:_comecar(personagem, controle, achar, endereco)
     self.personagem = nil
-    self.candidatos, self.pendentes = {}, {}
+    self.candidatos, self.pendentes, self.fila = {}, {}, {}
+    self.visitados = {[endereco] = true}
     self.onde = "personagem"
     self:anotar({tipo = "personagem", endereco = hexa(endereco),
                  classe = chamar(chamar(personagem, "GetClass"), "GetFullName")})
     self:_motor(personagem, controle, achar)
-    if self:_objeto(personagem, "pawn") and self:_componentes(personagem) then
-        self.personagem = endereco
+    local mundo = chamar(personagem, "GetWorld")
+    local do_mundo = mundo and chamar(mundo, "GetAddress")
+    if do_mundo then
+        self.visitados[do_mundo] = true
     end
+    if not self:_objeto(personagem, {dono = "pawn", caminho = {}, saltos = 0, rasa = true}) then
+        return
+    end
+    local i = 1
+    while i <= #self.fila do
+        local base = self.fila[i]
+        i = i + 1
+        self.onde = base.origem.dono .. "." .. base.campo
+        local ok, erro = pcall(self._seguir_objeto, self, base)
+        if not ok then
+            self:_erro(self.onde, erro)
+        end
+        if not Leitura.vivo(personagem) then
+            return
+        end
+        self:_folego()
+    end
+    self.fila = {}
+    self.personagem = endereco
 end
 
 function Descoberta:_janela()
@@ -470,7 +543,8 @@ function Descoberta:_contar(c, de, para)
     self:anotar({tipo = "vida", dono = c.dono, campo = c.campo, caminho = c.dono .. "." .. c.campo,
                  tipo_valor = c.tipo_valor, desloc = hexa(c.desloc),
                  comp_desloc = hexa(c.comp_desloc), de = de, para = para, sinal = self.sinal,
-                 vezes = c.vezes, sem_dano = c.sem_dano or 0})
+                 vezes = c.vezes, sem_dano = c.sem_dano or 0,
+                 caminho_do_mapa = caminho_lua(c.origem and c.origem.caminho or {}, c.passos)})
     c.firme = {de = de, ate = self.relogio() + self:_janela()}
 end
 

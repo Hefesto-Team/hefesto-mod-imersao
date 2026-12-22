@@ -18,6 +18,7 @@ return {
         teto_de_candidatos = 6000,
         teto_de_itens = 8,
         profundidade = 2,
+        saltos = 2,
         sinais = {"hit", "damage", "hurt"},
         sinais_de_fora = {"deal", "multihit", "hitpoint"},
         estruturas_de_fora = {

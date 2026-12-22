@@ -169,7 +169,7 @@ prova("a descoberta anota o motor, os campos com deslocamento e cada mudança", 
         '{"campo":"AcknowledgedPawn","classe":"PlayerController","desloc":"0x2A0","t":5000,"tipo":"motor"}',
         '{"campo":"BowCharge","desloc":"0x5F0","dono":"pawn","t":5000,"tipo":"campo","tipo_valor":"f32","valor":0}',
         '{"campo":"bIsAiming","desloc":"0x5F4","dono":"pawn","t":5000,"tipo":"campo","tipo_valor":"bool","valor":0}',
-        '{"campo":"ShieldComponent","classe":"Class /Script/Kena.Escudo","desloc":"0x4A8","t":5000,"tipo":"componente"}',
+        '{"campo":"ShieldComponent","classe":"Class /Script/Kena.Escudo","desloc":"0x4A8","dono":"comp:ShieldComponent","endereco":"0x2000","saltos":1,"t":5000,"tipo":"componente"}',
         '"campo":"bShieldUp","comp_desloc":"0x4A8","desloc":"0x1C0","dono":"comp:ShieldComponent","mascara":4',
         '{"campo":"BowCharge","dono":"pawn","t":5300,"tipo":"mudou","valor":0.5}',
         '{"campo":"bShieldUp","dono":"comp:ShieldComponent","t":5300,"tipo":"mudou","valor":1}',
@@ -306,10 +306,10 @@ prova("a descoberta abre a estrutura e o arranjo do componente e acha a vida que
         '"aberto":true,"campo":"Vida","classe":"ScriptStruct /Script/Jogo.Recurso","comp_desloc":"0x660","conteiner":"estrutura","desloc":"0x100","dono":"comp:Resources"',
         '"aberto":true,"campo":"Cargas","classe":"ArrayProperty","comp_desloc":"0x660","conteiner":"arranjo","desloc":"0x110","dono":"comp:Resources","itens":1',
         '{"campo":"Vida.Atual","comp_desloc":"0x660","desloc":"0x100","dono":"comp:Resources","t":4300,"tipo":"campo","tipo_valor":"f32","valor":75}',
-        '{"caminho":"comp:Resources.Vida.Atual","campo":"Vida.Atual","comp_desloc":"0x660","de":100,"desloc":"0x100","dono":"comp:Resources","para":75,"sem_dano":0,"sinal":"pawn:LastHit","t":4300,"tipo":"vida","tipo_valor":"f32","vezes":1}',
+        '{"caminho":"comp:Resources.Vida.Atual","caminho_do_mapa":"{\'Resources\', \'Vida\', \'Atual\'}","campo":"Vida.Atual","comp_desloc":"0x660","de":100,"desloc":"0x100","dono":"comp:Resources","para":75,"sem_dano":0,"sinal":"pawn:LastHit","t":4300,"tipo":"vida","tipo_valor":"f32","vezes":1}',
         '"campo":"Cargas[1].Atual","comp_desloc":"0x660","dono":"comp:Resources","por_ponteiro":true,"t":4300,"tipo":"campo"',
-        '"caminho":"comp:Resources.Vida.Atual","campo":"Vida.Atual","comp_desloc":"0x660","de":75,"desloc":"0x100","dono":"comp:Resources","para":50,"sem_dano":0,"sinal":"comp:PlayerHitResponse:Contador","t":7000,"tipo":"vida","tipo_valor":"f32","vezes":2}',
-        '"caminho":"comp:Resources.Folego.Atual","campo":"Folego.Atual","comp_desloc":"0x660","de":40,"desloc":"0x108","dono":"comp:Resources","para":30,"sem_dano":1',
+        '"caminho":"comp:Resources.Vida.Atual","caminho_do_mapa":"{\'Resources\', \'Vida\', \'Atual\'}","campo":"Vida.Atual","comp_desloc":"0x660","de":75,"desloc":"0x100","dono":"comp:Resources","para":50,"sem_dano":0,"sinal":"comp:PlayerHitResponse:Contador","t":7000,"tipo":"vida","tipo_valor":"f32","vezes":2}',
+        '"caminho":"comp:Resources.Folego.Atual","caminho_do_mapa":"{\'Resources\', \'Folego\', \'Atual\'}","campo":"Folego.Atual","comp_desloc":"0x660","de":40,"desloc":"0x108","dono":"comp:Resources","para":30,"sem_dano":1',
         '{"caminho":"comp:Resources.Vida.Atual","motivo":"vida","t":12500,"tipo":"fim","vezes":3}',
     }
     for _, esperada in ipairs(esperadas) do
@@ -508,9 +508,9 @@ local function heroi_com_erro_no_meio()
     local torta = Dubles.classe("ScriptStruct /Script/Jogo.Torta", {
         Dubles.propriedade("Torto", "FloatProperty", {}),
     })
-    local classe_quebrada = Dubles.classe("Class /Script/Jogo.Quebrado", {})
-    classe_quebrada.GetFullName = function() error("classe sem nome") end
-    local quebrado = Dubles.objeto(0x6000, classe_quebrada, {},
+    local quebrado = Dubles.objeto(0x6000, Dubles.classe("Class /Script/Jogo.Quebrado", {
+        Dubles.propriedade("Quebra", "StructProperty", 0x40, nil, {estrutura = torta}),
+    }), {Quebra = Dubles.estrutura({Torto = 2})},
                                    {tipos = {["/Script/Engine.ActorComponent"] = true}})
     local escudo = Dubles.objeto(0x2000, Dubles.classe("Class /Script/Jogo.Escudo", {
         Dubles.propriedade("HitConta", "IntProperty", 0x40),
@@ -545,7 +545,7 @@ prova("o erro no meio da volta vira uma linha erro e a volta segue até os compo
     local texto = arquivo.conteudo
     local esperadas = {
         '"onde":"pawn.Quebra","t":',
-        '"onde":"pawn.Quebrado","t":',
+        '"onde":"comp:Quebrado.Quebra","t":',
         '"campo":"HitDepois","desloc":"0x710","dono":"pawn"',
         '{"campo":"ShieldComponent","classe":"Class /Script/Jogo.Escudo","desloc":"0x720",',
         '"campo":"HitConta","comp_desloc":"0x720","desloc":"0x40","dono":"comp:ShieldComponent"',
@@ -666,6 +666,79 @@ prova("a vida com hit no nome segue vida, e o sinal vem de outro campo", functio
     end
     igual(volta(12500), false, "a vida firme encerra")
     assert(arquivo.conteudo:find('"caminho":"pawn.HitPoints","motivo":"vida"', 1, true), arquivo.conteudo)
+end)
+
+local function heroi_com_a_vida_longe()
+    local mundo = Dubles.objeto(0xABC000, Dubles.classe("Class /Script/Engine.World", {}))
+    local ator = {["/Script/Engine.Actor"] = true}
+    local atributo = Dubles.classe("ScriptStruct /Script/Jogo.Atributo", {
+        Dubles.propriedade("BaseValue", "FloatProperty", 0x0),
+        Dubles.propriedade("CurrentValue", "FloatProperty", 0x4),
+    })
+    local longe = Dubles.objeto(0xB000, Dubles.classe("Class /Script/Jogo.Longe", {
+        Dubles.propriedade("Vida", "FloatProperty", 0x30),
+    }), {Vida = 100.0}, {tipos = ator, mundo = mundo})
+    local conjunto = Dubles.objeto(0xA000, Dubles.classe("Class /Script/Jogo.Atributos", {
+        Dubles.propriedade("Health", "StructProperty", 0x30, nil, {estrutura = atributo}),
+        Dubles.propriedade("Mais", "ObjectProperty", 0x40),
+    }), {Health = Dubles.estrutura({BaseValue = 100.0, CurrentValue = 100.0}), Mais = longe},
+       {mundo = mundo})
+    local estado = Dubles.objeto(0x9000, Dubles.classe("Class /Script/Jogo.Estado", {
+        Dubles.propriedade("Atributos", "ArrayProperty", 0x300, nil, {
+            interno = Dubles.propriedade("Atributos", "ObjectProperty", 0)}),
+        Dubles.propriedade("PawnPrivate", "ObjectProperty", 0x308),
+    }), {Atributos = Dubles.arranjo({conjunto})}, {tipos = ator, mundo = mundo})
+    local malha = Dubles.objeto(0xF000, Dubles.classe("Class /Script/Engine.SkeletalMesh", {
+        Dubles.propriedade("Escala", "FloatProperty", 0x30),
+    }), {Escala = 1.0})
+    local mira = Dubles.objeto(0x2000, Dubles.classe("Class /Script/Jogo.Mira", {
+        Dubles.propriedade("Dono", "ObjectProperty", 0x40),
+    }), {}, {tipos = {["/Script/Engine.ActorComponent"] = true}, mundo = mundo})
+    local controle = Dubles.objeto(0xD000, Dubles.classe("Class /Script/Engine.PlayerController", {
+        Dubles.propriedade("AcknowledgedPawn", "ObjectProperty", 0x2A0),
+        Dubles.propriedade("PlayerState", "ObjectProperty", 0x2A8),
+    }), {PlayerState = estado}, {tipos = ator, mundo = mundo})
+    local pawn = Dubles.objeto(0x1000, Dubles.classe("Class /Script/Jogo.Heroi", {
+        Dubles.propriedade("LastHit", "BoolProperty", 0x700, 1),
+        Dubles.propriedade("Controller", "ObjectProperty", 0x258),
+        Dubles.propriedade("PlayerState", "ObjectProperty", 0x260),
+        Dubles.propriedade("Mira", "ObjectProperty", 0x268),
+        Dubles.propriedade("Malha", "ObjectProperty", 0x270),
+    }), {LastHit = false, Controller = controle, PlayerState = estado, Mira = mira, Malha = malha},
+       {tipos = ator, mundo = mundo})
+    controle.AcknowledgedPawn, estado.PawnPrivate, mira.Dono = pawn, pawn, pawn
+    return pawn, conjunto, longe, malha
+end
+
+prova("a descoberta segue os objetos até dois saltos, uma vez por endereço, e dá o caminho do mapa", function()
+    local pawn, conjunto, longe, malha = heroi_com_a_vida_longe()
+    local volta, arquivo = descobrindo(pawn)
+    volta(1000)
+    for golpe = 1, 3 do
+        pawn.LastHit = golpe % 2 == 1
+        conjunto.Health.CurrentValue = conjunto.Health.CurrentValue - 10
+        longe.Vida = longe.Vida - 10
+        malha.Escala = malha.Escala - 0.1
+        igual(volta(1000 + 3000 * golpe), true, "o golpe " .. golpe .. " encerrou")
+    end
+    igual(volta(12500), false, "a vida a dois saltos encerra")
+    local texto = arquivo.conteudo
+    local esperadas = {
+        '"campo":"PlayerState","classe":"Class /Script/Jogo.Estado","desloc":"0x260","dono":"pawn.PlayerState","endereco":"0x9000","saltos":1,',
+        '"campo":"Atributos[1]","classe":"Class /Script/Jogo.Atributos","dono":"pawn.PlayerState.Atributos[1]","endereco":"0xA000","saltos":2,',
+        '"caminho":"pawn.PlayerState.Atributos[1].Health.CurrentValue","caminho_do_mapa":"{\'PlayerState\', \'Atributos\', 1, \'Health\', \'CurrentValue\'}"',
+        '{"caminho":"pawn.PlayerState.Atributos[1].Health.CurrentValue","motivo":"vida","t":12500,"tipo":"fim","vezes":3}',
+    }
+    for _, esperada in ipairs(esperadas) do
+        assert(texto:find(esperada, 1, true), "faltou: " .. esperada .. "\n" .. texto)
+    end
+    for _, endereco in ipairs({"0x1000", "0x2000", "0x9000", "0xA000", "0xD000"}) do
+        igual(select(2, texto:gsub('"endereco":"' .. endereco .. '"', "")), 1, "o endereço " .. endereco)
+    end
+    assert(not texto:find("0xB000", 1, true), "passou de dois saltos\n" .. texto)
+    assert(not texto:find("0xF000", 1, true), "abriu o que não é do mundo\n" .. texto)
+    igual(Leitura.valor(pawn, {"PlayerState", "Atributos", 1, "Health", "CurrentValue"}), 70.0,
+          "o caminho do mapa lê a vida")
 end)
 
 if #falhas > 0 then
