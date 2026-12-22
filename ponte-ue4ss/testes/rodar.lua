@@ -299,7 +299,8 @@ prova("a descoberta abre a estrutura e o arranjo do componente e acha a vida que
     pawn.LastHit = false
     recursos.Vida.Atual = 25.0
     recursos.Folego.Atual = 30.0
-    igual(volta(10000), false, "a descoberta para depois de achar a vida três vezes")
+    igual(volta(10000), true, "a terceira queda espera a janela")
+    igual(volta(12500), false, "a descoberta para depois de achar a vida três vezes")
     local texto = arquivo.conteudo
     local esperadas = {
         '"aberto":true,"campo":"Vida","classe":"ScriptStruct /Script/Jogo.Recurso","comp_desloc":"0x660","conteiner":"estrutura","desloc":"0x100","dono":"comp:Resources"',
@@ -309,7 +310,7 @@ prova("a descoberta abre a estrutura e o arranjo do componente e acha a vida que
         '"campo":"Cargas[1].Atual","comp_desloc":"0x660","dono":"comp:Resources","por_ponteiro":true,"t":4300,"tipo":"campo"',
         '"caminho":"comp:Resources.Vida.Atual","campo":"Vida.Atual","comp_desloc":"0x660","de":75,"desloc":"0x100","dono":"comp:Resources","para":50,"sem_dano":0,"sinal":"comp:PlayerHitResponse:Contador","t":7000,"tipo":"vida","tipo_valor":"f32","vezes":2}',
         '"caminho":"comp:Resources.Folego.Atual","campo":"Folego.Atual","comp_desloc":"0x660","de":40,"desloc":"0x108","dono":"comp:Resources","para":30,"sem_dano":1',
-        '{"caminho":"comp:Resources.Vida.Atual","motivo":"vida","t":10000,"tipo":"fim","vezes":3}',
+        '{"caminho":"comp:Resources.Vida.Atual","motivo":"vida","t":12500,"tipo":"fim","vezes":3}',
     }
     for _, esperada in ipairs(esperadas) do
         assert(texto:find(esperada, 1, true), "faltou: " .. esperada .. "\n" .. texto)
@@ -585,6 +586,86 @@ prova("o erro que derruba o passo sai no log do UE4SS uma vez e na descoberta", 
     assert(ditos[1]:find("[HefestoPonte] descoberta: endereço ilegível", 1, true), ditos[1])
     local jsonl = abertos["T/hefesto-ponte-descoberta-4345.jsonl"].conteudo
     assert(jsonl:find('"erro":"endereço ilegível","onde":"volta"', 1, true), jsonl)
+end)
+
+local GUID = "0123456789ABCDEF0123456789ABCDEF"
+
+local function heroi_com_trilha_de_dano()
+    local componente = {["/Script/Engine.ActorComponent"] = true}
+    local pisca = Dubles.objeto(0x7000, Dubles.classe("Class /Script/Engine.TimelineComponent", {}),
+                                {}, {tipos = {["/Script/Engine.ActorComponent"] = true,
+                                              ["/Script/Engine.TimelineComponent"] = true}})
+    local curva = Dubles.classe("ScriptStruct /Script/Engine.RichCurve", {
+        Dubles.propriedade("DefaultValue", "FloatProperty", 0x0),
+    })
+    local corpo = Dubles.objeto(0x8000, Dubles.classe("Class /Script/Jogo.Corpo", {
+        Dubles.propriedade("Pose", "FloatProperty", 0x40),
+    }), {Pose = 1.0}, {tipos = componente})
+    local recursos = Dubles.objeto(0x3000, Dubles.classe("Class /Script/Jogo.Recursos", {
+        Dubles.propriedade("Vida", "FloatProperty", 0x40),
+    }), {Vida = 100.0}, {tipos = componente})
+    local pawn = Dubles.objeto(0x1000, Dubles.classe("Class /Script/Jogo.Heroi", {
+        Dubles.propriedade("Pisca_DamageTrilha_" .. GUID, "FloatProperty", 0x700),
+        Dubles.propriedade("Pisca_Fade_" .. GUID, "FloatProperty", 0x704),
+        Dubles.propriedade("DamageFade", "FloatProperty", 0x708),
+        Dubles.propriedade("Brilho", "FloatProperty", 0x70C),
+        Dubles.propriedade("Curva", "StructProperty", 0x710, nil, {estrutura = curva}),
+        Dubles.propriedade("Pisca", "ObjectProperty", 0x780),
+        Dubles.propriedade("Corpo", "ObjectProperty", 0x788),
+        Dubles.propriedade("Resources", "ObjectProperty", 0x790),
+    }), {["Pisca_DamageTrilha_" .. GUID] = 0.0, ["Pisca_Fade_" .. GUID] = 1.0, DamageFade = 1.0,
+         Brilho = 0.0, Curva = Dubles.estrutura({DefaultValue = 1.0}), Pisca = pisca, Corpo = corpo,
+         Resources = recursos})
+    return pawn, corpo, recursos
+end
+
+prova("a trilha do dano, a curva e o que volta na janela nunca são a vida", function()
+    local pawn, corpo, recursos = heroi_com_trilha_de_dano()
+    local config = dofile(aqui .. "../HefestoPonte/Scripts/config.lua")
+    local volta, arquivo = descobrindo(pawn, config.descoberta_opcoes)
+    volta(1000)
+    for golpe = 1, 4 do
+        local agora = 1000 + 3000 * golpe
+        pawn["Pisca_DamageTrilha_" .. GUID] = 0.41
+        pawn.Brilho = 0.5
+        if golpe <= 3 then
+            pawn["Pisca_Fade_" .. GUID] = pawn["Pisca_Fade_" .. GUID] - 0.25
+            pawn.DamageFade = pawn.DamageFade - 0.25
+            pawn.Curva.DefaultValue = pawn.Curva.DefaultValue - 0.25
+            corpo.Pose = 0.8
+        end
+        if golpe >= 2 then
+            recursos.Vida = recursos.Vida - 20
+        end
+        igual(volta(agora), true, "o golpe " .. golpe .. " encerrou")
+        pawn["Pisca_DamageTrilha_" .. GUID] = 0.0
+        pawn.Brilho = 0.0
+        corpo.Pose = 1.0
+        igual(volta(agora + 300), true, "a trilha descendo no golpe " .. golpe .. " encerrou")
+    end
+    igual(volta(15500), false, "a vida firme encerra")
+    local texto = arquivo.conteudo
+    assert(texto:find('{"caminho":"comp:Resources.Vida","motivo":"vida","t":15500,"tipo":"fim","vezes":3}',
+                      1, true), texto)
+    assert(not texto:find('"caminho":"pawn.Pisca_', 1, true), "a trilha virou vida\n" .. texto)
+    assert(not texto:find('"caminho":"pawn.DamageFade"', 1, true), "o sinal virou vida\n" .. texto)
+    assert(not texto:find('"caminho":"pawn.Brilho"', 1, true), "o que subiu e caiu virou vida\n" .. texto)
+    assert(not texto:find("DefaultValue", 1, true), "a curva entrou\n" .. texto)
+    igual(select(2, texto:gsub('"tipo":"voltou"', "")), 3, "a pose que volta na janela")
+end)
+
+prova("a vida com hit no nome segue vida, e o sinal vem de outro campo", function()
+    local pawn = heroi_simples({{"LastHit", "BoolProperty", false}, {"HitPoints", "IntProperty", 100}})
+    local config = dofile(aqui .. "../HefestoPonte/Scripts/config.lua")
+    local volta, arquivo = descobrindo(pawn, config.descoberta_opcoes)
+    volta(1000)
+    for golpe = 1, 3 do
+        pawn.LastHit = golpe % 2 == 1
+        pawn.HitPoints = pawn.HitPoints - 10
+        volta(1000 + 3000 * golpe)
+    end
+    igual(volta(12500), false, "a vida firme encerra")
+    assert(arquivo.conteudo:find('"caminho":"pawn.HitPoints","motivo":"vida"', 1, true), arquivo.conteudo)
 end)
 
 if #falhas > 0 then

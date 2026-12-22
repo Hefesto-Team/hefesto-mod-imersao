@@ -47,12 +47,15 @@ escudo, apare um golpe. A ponte anota em
   (`Vida.Atual`, `Cargas[1].Atual`). O mapa só abre num UE4SS que o lê em Lua (o v3.0.1 não lê);
 - uma linha `vida` quando um número cai junto com um sinal de dano (um campo com `hit`, `damage` ou
   `hurt` no nome ou no dono), com o `de`, o `para`, o `sinal`, as `vezes` e as quedas `sem_dano`. A vida
-  é a que cai em todo dano e nunca fora dele;
+  é a que cai em todo dano e nunca fora dele. O sinal nunca é vida, nem a trilha de uma timeline
+  (`<Timeline>_<Trilha>_<GUID>`); curvas, timers e o quadro do UberGraph ficam de fora; a queda de um
+  valor que acabou de subir não conta, e a que volta ao de antes dentro da janela sai numa linha
+  `voltou` e deixa de contar;
 - uma linha `erro` com o `onde` (`pawn.<Campo>`, `comp:<Componente>.<Campo>`) quando um campo não se
   deixa ler: a volta pula só aquele campo e segue; o erro que derruba o passo inteiro sai também no
   `UE4SS.log`, como `[HefestoPonte] descoberta: <erro>`, e a volta seguinte recomeça o personagem;
 - uma linha `fim` quando a descoberta para sozinha: em 10 minutos (`prazo`) ou depois de a mesma vida
-  cair em três danos seguidos (`vida`).
+  cair em três danos seguidos e ficar caída por uma janela (`vida`).
 
 A descoberta trabalha em fatias de 1 ms por volta do jogo e começa uma rodada a cada 250 ms. O campo
 de uma estrutura entra no caçador como `comp:<Componente>:<Estrutura>.<Campo>`; o de um arranjo ou de

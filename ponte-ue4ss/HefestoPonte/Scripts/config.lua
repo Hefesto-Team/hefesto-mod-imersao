@@ -19,12 +19,13 @@ return {
         teto_de_itens = 8,
         profundidade = 2,
         sinais = {"hit", "damage", "hurt"},
-        sinais_de_fora = {"deal", "multihit"},
+        sinais_de_fora = {"deal", "multihit", "hitpoint"},
         estruturas_de_fora = {
             "Vector", "Vector2D", "Vector4", "Rotator", "Quat", "Transform", "Color",
             "LinearColor", "Box", "BoxSphereBounds", "BodyInstance", "WalkableSlopeOverride",
             "LightmassPrimitiveSettings", "LightingChannels", "CollisionResponse",
-            "ActorComponentTickFunction", "ActorTickFunction", "Guid",
+            "ActorComponentTickFunction", "ActorTickFunction", "Guid", "RuntimeFloatCurve",
+            "RichCurve", "RichCurveKey", "TimerHandle", "PointerToUberGraphFrame",
         },
     },
 }

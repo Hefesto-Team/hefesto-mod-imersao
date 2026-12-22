@@ -19,7 +19,7 @@ Descoberta.MOTOR = {
 Descoberta.PADRAO = {
     teto_ms = 1, intervalo_ms = 250, prazo_ms = 10 * 60 * 1000, janela_ms = 2000,
     parar_com_a_vida = 3, teto_de_candidatos = 6000, teto_de_itens = 8, profundidade = 2,
-    sinais = {"hit", "damage", "hurt"}, sinais_de_fora = {"deal", "multihit"},
+    sinais = {"hit", "damage", "hurt"}, sinais_de_fora = {"deal", "multihit", "hitpoint"},
     estruturas_de_fora = {},
 }
 
@@ -198,7 +198,7 @@ function Descoberta.nova(arquivo, padroes, relogio, todos, opcoes)
     for chave, valor in pairs(opcoes or {}) do
         self[chave] = valor
     end
-    self.fora = {}
+    self.fora, self.trilhas = {}, {}
     for _, nome in ipairs(self.estruturas_de_fora) do
         self.fora[nome] = true
     end
@@ -236,6 +236,35 @@ function Descoberta:_linha_de_campo(c)
     self:anotar(linha)
 end
 
+function Descoberta:_trilha(dono, campo)
+    local guid = campo:match("_(%x+)$")
+    if not guid or #guid ~= 32 then
+        return false
+    end
+    for nome in pairs(self.trilhas[dono] or {}) do
+        if campo:sub(1, #nome + 1) == nome .. "_" and #campo > #nome + 34 then
+            return true
+        end
+    end
+    return false
+end
+
+function Descoberta:_achar_trilhas(objeto, dono, propriedades)
+    local nomes = {}
+    for _, d in ipairs(propriedades) do
+        if d.classe == "ObjectProperty" then
+            local ok, valor = pcall(function() return objeto[d.nome] end)
+            local linha_do_tempo = ok and Leitura.vivo(valor) and select(2, pcall(function()
+                return valor:IsA("/Script/Engine.TimelineComponent")
+            end))
+            if linha_do_tempo == true then
+                nomes[d.nome] = true
+            end
+        end
+    end
+    self.trilhas[dono] = nomes
+end
+
 function Descoberta:_candidato(c)
     if #self.candidatos >= self.teto_de_candidatos then
         return
@@ -243,7 +272,8 @@ function Descoberta:_candidato(c)
     local caminho = c.dono .. "." .. c.campo
     c.anotado = self.todos or bate(c.campo, self.padroes)
     c.sinal = bate(caminho, self.sinais) and not bate(caminho, self.sinais_de_fora)
-    c.vida = NUMERO_DE_VIDA[c.tipo_valor] == true
+    c.vida = NUMERO_DE_VIDA[c.tipo_valor] == true and not c.sinal
+        and not self:_trilha(c.dono, c.campo)
     if not (c.anotado or c.sinal or c.vida) then
         return
     end
@@ -339,7 +369,9 @@ function Descoberta:_entrada(base, d, nivel)
 end
 
 function Descoberta:_objeto(objeto, dono, comp_desloc)
-    for _, d in ipairs(Descoberta.propriedades(objeto)) do
+    local propriedades = Descoberta.propriedades(objeto)
+    self:_achar_trilhas(objeto, dono, propriedades)
+    for _, d in ipairs(propriedades) do
         if not Leitura.vivo(objeto) then
             return false
         end
@@ -439,8 +471,20 @@ function Descoberta:_contar(c, de, para)
                  tipo_valor = c.tipo_valor, desloc = hexa(c.desloc),
                  comp_desloc = hexa(c.comp_desloc), de = de, para = para, sinal = self.sinal,
                  vezes = c.vezes, sem_dano = c.sem_dano or 0})
-    if c.vezes >= self.parar_com_a_vida and (c.sem_dano or 0) == 0 then
-        self.achada = c
+    c.firme = {de = de, ate = self.relogio() + self:_janela()}
+end
+
+function Descoberta:_firmar(c, valor, agora)
+    if valor ~= nil and valor >= c.firme.de then
+        c.firme = nil
+        c.vezes = c.vezes - 1
+        self:anotar({tipo = "voltou", dono = c.dono, campo = c.campo,
+                     caminho = c.dono .. "." .. c.campo, de = valor, vezes = c.vezes})
+    elseif agora > c.firme.ate then
+        c.firme = nil
+        if c.vezes >= self.parar_com_a_vida and (c.sem_dano or 0) == 0 then
+            self.achada = c
+        end
     end
 end
 
@@ -483,17 +527,23 @@ end
 function Descoberta:_rodada()
     for _, c in ipairs(self.candidatos) do
         local valor = Descoberta.ler(c.raiz, c.passos)
+        local agora = self.relogio()
+        if c.firme then
+            self:_firmar(c, valor, agora)
+        end
         if valor ~= c.ultimo then
             local antes = c.ultimo
             c.ultimo = valor
-            local agora = self.relogio()
             if c.anotado then
                 self:anotar({tipo = "mudou", dono = c.dono, campo = c.campo, valor = valor})
             end
             if c.sinal then
                 self:_dano(agora, c)
             end
-            if c.vida and antes and valor and valor < antes then
+            if c.vida and antes and valor and valor > antes then
+                c.subiu = agora
+            elseif c.vida and antes and valor and valor < antes
+                    and not (c.subiu and agora - c.subiu <= self:_janela()) then
                 self:_queda(agora, c, antes, valor)
             end
         end
