@@ -10,10 +10,10 @@ function Sonda.caminho(temp, appid, separador)
     return temp .. (separador or "\\") .. "hefesto-ponte-sonda-" .. appid .. ".jsonl"
 end
 
-function Sonda.nova(arquivo, pedido, achar, relogio, opcoes)
+function Sonda.nova(arquivo, pedido, achar, relogio, opcoes, todos)
     local self = setmetatable({arquivo = arquivo, classe = pedido.classe, funcao = pedido.funcao,
                                saida = pedido.saida, relogio = relogio, vistos = {},
-                               endereco = false},
+                               endereco = false, todos = todos},
                               Sonda)
     for chave, valor in pairs(Sonda.PADRAO) do
         self[chave] = valor
@@ -93,6 +93,36 @@ function Sonda:_ler(objeto)
     end
 end
 
+local function endereco_de(objeto)
+    local ok, endereco = pcall(function() return objeto:GetAddress() end)
+    return ok and endereco or nil
+end
+
+function Sonda:_do_personagem()
+    local personagem = Leitura.personagem(self.achar)
+    if not personagem then
+        return nil
+    end
+    local dono = endereco_de(personagem)
+    if Leitura.vivo(self.objeto) and self.dono == dono then
+        return self.objeto
+    end
+    local agora = self.relogio()
+    if not self.todos or (self.procurado_em and agora - self.procurado_em < 1000) then
+        return nil
+    end
+    self.procurado_em = agora
+    local ok, lista = pcall(self.todos, self.classe)
+    for _, objeto in ipairs(ok and type(lista) == "table" and lista or {}) do
+        local fora = Leitura.vivo(objeto) and select(2, pcall(function() return objeto:GetOuter() end))
+        if Leitura.vivo(fora) and endereco_de(fora) == dono then
+            self.objeto, self.dono = objeto, dono
+            return objeto
+        end
+    end
+    return nil
+end
+
 function Sonda:passo()
     if self.fim then
         return false
@@ -110,12 +140,16 @@ function Sonda:passo()
         return true
     end
     self.proxima = agora + self.intervalo_ms
-    local objeto = self.achar(self.classe)
+    local objeto = self:_do_personagem()
+    local do_personagem = objeto ~= nil
+    objeto = objeto or self.achar(self.classe)
     local endereco = objeto and Leitura.vivo(objeto) and objeto:GetAddress() or nil
     if endereco ~= self.endereco then
         self.endereco = endereco
+        local lido, fora = pcall(function() return objeto:GetOuter():GetFullName() end)
         self:anotar({tipo = endereco and "sonda_achou" or "sonda_sem_objeto", classe = self.classe,
-                     funcao = self.funcao,
+                     funcao = self.funcao, do_personagem = endereco and do_personagem or nil,
+                     dono = endereco and lido and type(fora) == "string" and fora or nil,
                      endereco = endereco and string.format("0x%X", endereco) or nil})
     end
     if endereco then

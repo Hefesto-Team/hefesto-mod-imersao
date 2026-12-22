@@ -453,7 +453,7 @@ function Descoberta:_seguir_objeto(base)
     self.visitados[endereco] = true
     local pai = base.origem
     local saltos = pai.saltos + 1
-    local rasa = componente and saltos == 1
+    local rasa = componente and saltos == 1 and base.desloc ~= nil
     local dono = rasa and ("comp:" .. base.campo) or (pai.dono .. "." .. base.campo)
     local caminho = {table.unpack(pai.caminho)}
     for _, passo in ipairs(base.passos) do
@@ -500,7 +500,10 @@ function Descoberta:_comecar(personagem, controle, achar, endereco)
     self.onde = "personagem"
     self:anotar({tipo = "personagem", endereco = hexa(endereco),
                  classe = chamar(chamar(personagem, "GetClass"), "GetFullName")})
-    self:_motor(personagem, controle, achar)
+    local ok, erro = pcall(self._motor, self, personagem, controle, achar)
+    if not ok then
+        self:_erro("motor", erro)
+    end
     local mundo = chamar(personagem, "GetWorld")
     local do_mundo = mundo and chamar(mundo, "GetAddress")
     if do_mundo then

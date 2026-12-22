@@ -45,7 +45,8 @@ escudo, apare um golpe. A ponte anota em
   do jogo (o ator, o componente e o que diz morar no mesmo mundo; um recurso como a malha fica de fora);
 - uma linha `campo` por candidato, com o `dono` (`pawn`, `comp:<Componente>` ou o caminho do objeto,
   como `pawn.PlayerState.Atributos[1]`), o `tipo_valor`, o `desloc` (só no `pawn` e no componente
-  dele, os que o caçador sabe montar) e, no booleano guardado num bit, a `mascara`;
+  que ele guarda num campo próprio, os que o caçador sabe montar; o de um arranjo de componentes é
+  `pawn.<Arranjo>[n]`, sem `desloc`) e, no booleano guardado num bit, a `mascara`;
 - uma linha `mudou` a cada valor que anda. O campo que muda junto com o gesto é o sinal.
 - uma linha `conteiner` por estrutura, arranjo ou mapa dos componentes; a descoberta abre a estrutura
   (dois níveis) e os primeiros 8 itens do arranjo, e o campo de dentro ganha o caminho
@@ -58,8 +59,10 @@ escudo, apare um golpe. A ponte anota em
   valor que acabou de subir não conta, e a que volta ao de antes dentro da janela sai numa linha
   `voltou` e deixa de contar;
 - uma linha `erro` com o `onde` (`pawn.<Campo>`, `comp:<Componente>.<Campo>`) quando um campo não se
-  deixa ler: a volta pula só aquele campo e segue; o erro que derruba o passo inteiro sai também no
-  `UE4SS.log`, como `[HefestoPonte] descoberta: <erro>`, e a volta seguinte recomeça o personagem;
+  deixa ler (ou `motor`, quando a cadeia do motor não se deixa ler): a volta pula só aquele campo e
+  segue; o erro que derruba o passo inteiro sai também no `UE4SS.log`, como
+  `[HefestoPonte] descoberta: <erro>`, e a volta seguinte recomeça o personagem; o arquivo que não
+  abre sai no `UE4SS.log` do mesmo jeito;
 - uma linha `fim` quando a descoberta para sozinha: em 10 minutos (`prazo`) ou depois de a mesma vida
   cair em três danos seguidos e ficar caída por uma janela (`vida`).
 
@@ -109,7 +112,9 @@ a sonda mede qual índice é a vida antes de o mapa do jogo ganhar a chamada:
 ./instalar-ponte.sh --sonda <Classe>:<Funcao>[:<Saida>] --assinatura <arquivo.lua>
 ```
 
-Com o jogo aberto, ela faz o `FindFirstOf("<Classe>")` a cada 500 ms e chama `<Funcao>` com os
+Com o jogo aberto, ela acha a cada 500 ms o objeto da `<Classe>` que mora no personagem (o
+`FindAllOf` pelo dono; só sem ele, o `FindFirstOf("<Classe>")`, que pode ser o de um inimigo) e o diz
+na linha `sonda_achou`, com o `dono` e o `do_personagem`; então chama `<Funcao>` com os
 índices de 0 a 5, de dois jeitos (só o índice, e o índice mais uma tabela para o parâmetro de saída
 `<Saida>`), e anota em `Temp/hefesto-ponte-sonda-<appid>.jsonl` uma linha `sonda` por índice e jeito
 só quando o resultado muda (o `retorno`, a `saida`, os `fora_<nome>` da tabela ou o `erro`). Ela para

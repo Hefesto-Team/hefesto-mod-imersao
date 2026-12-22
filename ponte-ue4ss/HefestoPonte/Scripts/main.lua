@@ -29,11 +29,14 @@ function Ponte.montar(api)
     local caixa = Caixa.abrir(Caixa.caminho(temp, appid, separador), api.abrir)
     local achar = Leitura.lembrar(api.achar, api.relogio, Config.procurar_de_novo_ms,
                                   Config.renovar_ms)
+    local dizer = api.dizer or print
     local descoberta
     if Config.descoberta then
         local caminho = temp .. separador .. "hefesto-ponte-descoberta-" .. appid .. ".jsonl"
-        local arquivo = (api.abrir or io.open)(caminho, "ab")
-        if arquivo then
+        local arquivo, erro = (api.abrir or io.open)(caminho, "ab")
+        if not arquivo then
+            dizer("[HefestoPonte] descoberta: " .. tostring(erro or caminho) .. "\n")
+        else
             local padroes = {}
             for _, padrao in ipairs(Config.padroes) do padroes[#padroes + 1] = padrao end
             for _, padrao in ipairs(mapa.padroes or {}) do padroes[#padroes + 1] = padrao end
@@ -44,12 +47,19 @@ function Ponte.montar(api)
     local sonda
     if Config.sonda then
         local tem, Sonda = pcall(require, "sonda")
-        local arquivo = tem and (api.abrir or io.open)(Sonda.caminho(temp, appid, separador), "ab")
+        local arquivo, erro
+        if tem then
+            arquivo, erro = (api.abrir or io.open)(Sonda.caminho(temp, appid, separador), "ab")
+        else
+            erro = Sonda
+        end
         if arquivo then
-            sonda = Sonda.nova(arquivo, Config.sonda, api.achar, api.relogio, Config.sonda_opcoes)
+            sonda = Sonda.nova(arquivo, Config.sonda, api.achar, api.relogio, Config.sonda_opcoes,
+                               api.todos)
+        else
+            dizer("[HefestoPonte] sonda: " .. tostring(erro) .. "\n")
         end
     end
-    local dizer = api.dizer or print
     local erro_dito, erro_da_sonda
     local volta = 0
     return function()
@@ -98,6 +108,7 @@ if type(LoopAsync) == "function" and type(ExecuteInGameThread) == "function" the
         relogio = relogio_ms,
         abrir = io.open,
         achar = FindFirstOf,
+        todos = FindAllOf,
         registrar = RegisterHook,
     })
     LoopAsync(Config.periodo_ms, function()

@@ -732,6 +732,8 @@ prova("a descoberta segue os objetos até dois saltos, uma vez por endereço, e 
     for _, esperada in ipairs(esperadas) do
         assert(texto:find(esperada, 1, true), "faltou: " .. esperada .. "\n" .. texto)
     end
+    assert(texto:find('"campo":"Health.CurrentValue","de":100,"dono":"pawn.PlayerState.Atributos[1]","para":90,',
+                      1, true), "o objeto longe levou deslocamento\n" .. texto)
     for _, endereco in ipairs({"0x1000", "0x2000", "0x9000", "0xA000", "0xD000"}) do
         igual(select(2, texto:gsub('"endereco":"' .. endereco .. '"', "")), 1, "o endereço " .. endereco)
     end
@@ -793,7 +795,11 @@ prova("a sonda chama a função para cada índice e anota só o que muda", funct
     relogio.agora = 10 * 60 * 1000
     igual(sonda:passo(), false, "o prazo encerra")
     assert(arquivo.fechado, "o arquivo ficou aberto")
-    igual(procurados[1], "Recursos", "FindFirstOf da classe pedida")
+    local classes = {}
+    for _, nome in ipairs(procurados) do
+        if nome ~= "PlayerController" then classes[#classes + 1] = nome end
+    end
+    igual(table.concat(classes, ","), "Recursos", "FindFirstOf da classe pedida")
 end)
 
 prova("a ponte com a sonda pedida escreve no TEMP do prefixo, e sem ela não abre nada", function()
@@ -821,6 +827,139 @@ prova("a ponte com a sonda pedida escreve no TEMP do prefixo, e sem ela não abr
             igual(sonda, nil, "a sonda abriu sem ser pedida")
         end
     end
+end)
+
+prova("a volta que morre antes do fim recomeça inteira na seguinte", function()
+    local pawn = heroi_simples({{"HitConta", "IntProperty", 0}})
+    local achar = achador(pawn)
+    local arquivo = Dubles.arquivo()
+    local escrever, quebrou = arquivo.write, false
+    function arquivo:write(texto, ...)
+        if not quebrou and texto:find('"tipo":"personagem"', 1, true) then
+            quebrou = true
+            error("disco cheio", 0)
+        end
+        return escrever(self, texto, ...)
+    end
+    local relogio = Dubles.relogio(1000)
+    local descoberta = Descoberta.nova(arquivo, {"hit"}, relogio, false, {intervalo_ms = 0})
+    igual(pcall(descoberta.passo, descoberta, achar), false, "a volta morreu")
+    relogio.agora = 1300
+    descoberta:passo(achar)
+    local texto = arquivo.conteudo
+    assert(texto:find('"erro":"disco cheio","onde":"personagem"', 1, true), texto)
+    assert(texto:find('"campo":"HitConta","desloc":"0x708","dono":"pawn"', 1, true), texto)
+    igual(descoberta.personagem, 0x1000, "o personagem marcado na volta inteira")
+end)
+
+prova("o motor que não se deixa ler vira linha erro e a volta segue", function()
+    local pawn = heroi_simples({{"HitConta", "IntProperty", 0}})
+    local mundo = setmetatable(Dubles.objeto(0xABC000, Dubles.classe("Class /Script/Engine.World", {})),
+                               {__index = function(_, campo)
+                                   if campo == "OwningGameInstance" then error("leitura negada", 0) end
+                               end})
+    pawn.GetWorld = function() return mundo end
+    local volta, arquivo = descobrindo(pawn)
+    for t = 1, 3 do pcall(volta, 1000 * t) end
+    local texto = arquivo.conteudo
+    assert(texto:find('"erro":"leitura negada","onde":"motor"', 1, true), texto)
+    assert(texto:find('"campo":"HitConta","desloc":"0x708","dono":"pawn"', 1, true), texto)
+    igual(select(2, texto:gsub('"tipo":"personagem"', "")), 1, "a volta recomeçou à toa")
+end)
+
+prova("o objeto que dá erro ao ser seguido pula só ele", function()
+    local componente = {["/Script/Engine.ActorComponent"] = true}
+    local torto = Dubles.objeto(0x2100, Dubles.classe("Class /Script/Jogo.Torto", {}), {},
+                                {tipos = componente})
+    torto.GetAddress = function() return "sem número" end
+    local escudo = Dubles.objeto(0x2000, Dubles.classe("Class /Script/Jogo.Escudo", {
+        Dubles.propriedade("HitConta", "IntProperty", 0x40),
+    }), {HitConta = 0}, {tipos = componente})
+    local pawn = heroi_simples({}, {{"Torto", torto}, {"ShieldComponent", escudo}})
+    local volta, arquivo = descobrindo(pawn)
+    for t = 1, 3 do pcall(volta, 1000 * t) end
+    local texto = arquivo.conteudo
+    assert(texto:find('"onde":"pawn.Torto"', 1, true), texto)
+    assert(texto:find('"campo":"HitConta","comp_desloc":"0x610","desloc":"0x40","dono":"comp:ShieldComponent"',
+                      1, true), texto)
+    igual(select(2, texto:gsub('"tipo":"personagem"', "")), 1, "a volta recomeçou à toa")
+end)
+
+prova("o componente num arranjo do personagem não ganha deslocamento que não tem", function()
+    local peca = Dubles.objeto(0x2200, Dubles.classe("Class /Script/Jogo.Peca", {
+        Dubles.propriedade("HitConta", "IntProperty", 0x40),
+    }), {HitConta = 0}, {tipos = {["/Script/Engine.ActorComponent"] = true}})
+    local pawn = Dubles.objeto(0x1000, Dubles.classe("Class /Script/Jogo.Heroi", {
+        Dubles.propriedade("Partes", "ArrayProperty", 0x700, nil, {
+            interno = Dubles.propriedade("Partes", "ObjectProperty", 0)}),
+    }), {Partes = Dubles.arranjo({peca})})
+    local volta, arquivo = descobrindo(pawn)
+    volta(1000)
+    local texto = arquivo.conteudo
+    assert(texto:find('"dono":"pawn.Partes[1]","endereco":"0x2200","saltos":1,', 1, true), texto)
+    assert(texto:find('{"campo":"HitConta","dono":"pawn.Partes[1]","por_ponteiro":true,', 1, true), texto)
+    igual(Leitura.valor(pawn, {"Partes", 1, "HitConta"}), 0, "o caminho do mapa lê o campo")
+end)
+
+prova("a sonda prefere o objeto do personagem ao primeiro que o jogo achar", function()
+    local Sonda = require("sonda")
+    local pawn = heroi_simples({})
+    local base = achador(pawn)
+    local outro = Dubles.objeto(0x5000, Dubles.classe("Class /Script/Jogo.Inimigo", {}))
+    local dele = recursos_com_funcao({[0] = 0, 0.3, 0.3, 0.3, 0.3})
+    dele.GetOuter = function() return outro end
+    local meu = recursos_com_funcao({[0] = 0, 1.0, 0.5, 0.5, 0.5})
+    meu.GetAddress = function() return 0x3100 end
+    meu.GetOuter = function() return pawn end
+    local function achar(nome)
+        if nome == "Recursos" then return dele end
+        return base(nome)
+    end
+    local function todos(nome)
+        return nome == "Recursos" and {dele, meu} or nil
+    end
+    local arquivo = Dubles.arquivo()
+    local sonda = Sonda.nova(arquivo, {classe = "Recursos", funcao = "Porcento"}, achar,
+                             Dubles.relogio(0), nil, todos)
+    sonda:passo()
+    local texto = arquivo.conteudo
+    assert(texto:find('{"classe":"Recursos","do_personagem":true,"dono":"Class /Script/Jogo.Heroi","endereco":"0x3100",',
+                      1, true), texto)
+    assert(texto:find('{"forma":"direta","indice":1,"retorno":1,', 1, true), texto)
+    assert(not texto:find("0x3000", 1, true), "a sonda leu o objeto de outro\n" .. texto)
+end)
+
+prova("a ponte diz no log quando a descoberta ou a sonda não abrem", function()
+    package.loaded["jogos.4347"] = {campos = {}, ganchos = {}}
+    package.loaded["config"] = {periodo_ms = 33, reenganchar_a_cada = 60, descoberta = true,
+                                procurar_de_novo_ms = 1000, renovar_ms = 5000, todos = false,
+                                padroes = {}, descoberta_opcoes = {},
+                                sonda = {classe = "Recursos", funcao = "Porcento"}}
+    package.loaded["main"] = nil
+    local Ponte = require("main")
+    local guardada = package.loaded["sonda"]
+    package.loaded["sonda"] = nil
+    package.preload["sonda"] = function() error("sem o sonda.lua", 0) end
+    local abridor = Dubles.abridor()
+    local function abrir(caminho, modo)
+        if caminho:find("descoberta", 1, true) then
+            return nil, caminho .. ": Permission denied"
+        end
+        return abridor(caminho, modo)
+    end
+    local ditos = {}
+    local ok, erro = pcall(Ponte.montar, {getenv = function(nome)
+                                              return ({SteamAppId = "4347", TEMP = "T"})[nome]
+                                          end,
+                                          relogio = Dubles.relogio(0), abrir = abrir,
+                                          achar = function() return Dubles.morto() end,
+                                          registrar = function() end, separador = "/",
+                                          dizer = function(texto) ditos[#ditos + 1] = texto end})
+    package.preload["sonda"], package.loaded["sonda"] = nil, guardada
+    assert(ok, tostring(erro))
+    igual(ditos[1], "[HefestoPonte] descoberta: T/hefesto-ponte-descoberta-4347.jsonl: Permission denied\n",
+          "a descoberta que não abre")
+    igual(ditos[2], "[HefestoPonte] sonda: sem o sonda.lua\n", "a sonda que não carrega")
 end)
 
 if #falhas > 0 then
