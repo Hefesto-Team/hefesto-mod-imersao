@@ -218,3 +218,51 @@ def test_importar_de_novo_com_o_mesmo_nome_troca_a_receita_no_tique_seguinte(
     _opcoes(dados, receita=ajustes.SUA_RECEITA, receita_importada=NOME)
     asyncio.run(extensao.reler_as_opcoes())
     assert extensao.receita.dados == outra
+
+
+def test_sua_receita_escolhida_no_jogo_vale_volta_com_ele_e_sobrevive_ao_reinicio(
+        tmp_path: Path) -> None:
+    do_manifesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
+    instalador = pytest.importorskip("hefesto_dualsense4unix.mods.instalador")
+    janela = pytest.importorskip("hefesto_dualsense4unix.mods.opcoes")
+    manifesto = manifesto_pelo_hefesto(do_manifesto)
+    lugares = instalador.Lugares(codigo=tmp_path / "codigo",  # (noqa-acento)
+                                 dados=tmp_path / "dados",
+                                 registro=tmp_path / "mods.json", estado=tmp_path / "estado.json")
+    pessoa = instalador.pasta_da_pessoa(manifesto.id, lugares)
+    dados = lugares.dados / manifesto.id
+    dados.mkdir(parents=True)
+    _importar(pessoa, _receita(JOGO))
+    janela.guardar(manifesto, ajustes.RECEITA_IMPORTADA, NOME, lugares)
+
+    def nascer() -> servidor.Extensao:
+        opcoes = servidor.ler_as_opcoes(dados)
+        biblioteca = Biblioteca(RAIZ / "receitas" / "estudadas", dados,
+                                servidor.carregar_o_universal,
+                                importada=ajustes.arquivo_da_importada(pessoa))
+        biblioteca.nome_da_importada = ajustes.nome_da_importada(opcoes)
+        return servidor.Extensao(_Porta(), biblioteca.para(  # type: ignore[arg-type]
+            None, servidor.escolha_da_receita(opcoes)), biblioteca, dados)
+
+    def em_cena(extensao: servidor.Extensao, jogo: str | None) -> None:
+        janela.deixar_o_em_cena(manifesto.id, lugares, jogo, manifesto)
+        _abrir(extensao, jogo)
+        asyncio.run(extensao.reler_as_opcoes())
+
+    extensao = nascer()
+    em_cena(extensao, JOGO)
+    assert extensao.escolhida.origem == "estudada"
+    janela.guardar(manifesto, "receita", ajustes.SUA_RECEITA, lugares, jogo=JOGO)
+    asyncio.run(extensao.reler_as_opcoes())
+    vistas = [(extensao.escolhida.arquivo, extensao._estado()["trilhas"]["universal"])]
+    em_cena(extensao, None)
+    assert extensao.escolhida.origem == "universal", "sem o jogo, vale o Ajuste de todo jogo"
+    em_cena(extensao, JOGO)
+    vistas.append((extensao.escolhida.arquivo, extensao._estado()["trilhas"]["universal"]))
+    de_novo = nascer()
+    _abrir(de_novo, JOGO)
+    vistas.append((de_novo.escolhida.arquivo, de_novo._estado()["trilhas"]["universal"]))
+    assert vistas == [(ajustes.arquivo_da_importada(pessoa), "em_espera")] * 3, (
+        "«Sua receita» escolhida no jogo não valeu, não voltou com ele ou não sobreviveu")
+    assert janela.ler(manifesto, lugares, JOGO)["receita"] == ajustes.SUA_RECEITA
+    assert janela.ler(manifesto, lugares)["receita"] == ajustes.AUTOMATICO
