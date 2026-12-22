@@ -48,6 +48,9 @@ escudo, apare um golpe. A ponte anota em
 - uma linha `vida` quando um número cai junto com um sinal de dano (um campo com `hit`, `damage` ou
   `hurt` no nome ou no dono), com o `de`, o `para`, o `sinal`, as `vezes` e as quedas `sem_dano`. A vida
   é a que cai em todo dano e nunca fora dele;
+- uma linha `erro` com o `onde` (`pawn.<Campo>`, `comp:<Componente>.<Campo>`) quando um campo não se
+  deixa ler: a volta pula só aquele campo e segue; o erro que derruba o passo inteiro sai também no
+  `UE4SS.log`, como `[HefestoPonte] descoberta: <erro>`, e a volta seguinte recomeça o personagem;
 - uma linha `fim` quando a descoberta para sozinha: em 10 minutos (`prazo`) ou depois de a mesma vida
   cair em três danos seguidos (`vida`).
 

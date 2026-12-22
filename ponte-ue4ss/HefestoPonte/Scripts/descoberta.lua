@@ -210,6 +210,16 @@ function Descoberta:anotar(tabela)
     self.arquivo:write(Descoberta.json(tabela), "\n")
 end
 
+function Descoberta:_erro(onde, erro)
+    local texto = tostring(erro)
+    local chave = tostring(onde) .. "|" .. texto
+    if chave == self.erro_anotado then
+        return
+    end
+    self.erro_anotado = chave
+    self:anotar({tipo = "erro", onde = onde, erro = texto})
+end
+
 function Descoberta:_folego()
     if self.relogio() - self.inicio >= self.teto_ms then
         coroutine.yield()
@@ -333,8 +343,13 @@ function Descoberta:_objeto(objeto, dono, comp_desloc)
         if not Leitura.vivo(objeto) then
             return false
         end
-        self:_entrada({raiz = objeto, dono = dono, campo = d.nome, passos = {d.nome},
-                       desloc = d.desloc, comp_desloc = comp_desloc}, d, 1)
+        self.onde = dono .. "." .. d.nome
+        local ok, erro = pcall(self._entrada, self, {raiz = objeto, dono = dono, campo = d.nome,
+                                                     passos = {d.nome}, desloc = d.desloc,
+                                                     comp_desloc = comp_desloc}, d, 1)
+        if not ok then
+            self:_erro(self.onde, erro)
+        end
         self:_folego()
     end
     return true
@@ -346,15 +361,21 @@ function Descoberta:_componentes(personagem)
             return false
         end
         if d.classe == "ObjectProperty" then
-            local ok, valor = pcall(function() return personagem[d.nome] end)
-            local componente = ok and Leitura.vivo(valor) and select(2, pcall(function()
-                return valor:IsA("/Script/Engine.ActorComponent")
-            end))
-            if componente == true then
-                local desloc = hexa(d.desloc)
-                self:anotar({tipo = "componente", campo = d.nome, desloc = desloc,
-                             classe = valor:GetClass():GetFullName()})
-                self:_objeto(valor, "comp:" .. d.nome, d.desloc)
+            self.onde = "pawn." .. d.nome
+            local ok, erro = pcall(function()
+                local lido, valor = pcall(function() return personagem[d.nome] end)
+                local componente = lido and Leitura.vivo(valor) and select(2, pcall(function()
+                    return valor:IsA("/Script/Engine.ActorComponent")
+                end))
+                if componente == true then
+                    local desloc = hexa(d.desloc)
+                    self:anotar({tipo = "componente", campo = d.nome, desloc = desloc,
+                                 classe = valor:GetClass():GetFullName()})
+                    self:_objeto(valor, "comp:" .. d.nome, d.desloc)
+                end
+            end)
+            if not ok then
+                self:_erro(self.onde, erro)
             end
         end
         self:_folego()
@@ -390,13 +411,14 @@ function Descoberta:_motor(personagem, controle, achar)
 end
 
 function Descoberta:_comecar(personagem, controle, achar, endereco)
-    self.personagem = endereco
+    self.personagem = nil
     self.candidatos, self.pendentes = {}, {}
+    self.onde = "personagem"
     self:anotar({tipo = "personagem", endereco = hexa(endereco),
-                 classe = personagem:GetClass():GetFullName()})
+                 classe = chamar(chamar(personagem, "GetClass"), "GetFullName")})
     self:_motor(personagem, controle, achar)
-    if not (self:_objeto(personagem, "pawn") and self:_componentes(personagem)) then
-        self.personagem = nil
+    if self:_objeto(personagem, "pawn") and self:_componentes(personagem) then
+        self.personagem = endereco
     end
 end
 
@@ -482,6 +504,7 @@ end
 
 function Descoberta:_volta(achar)
     local comeco = self.relogio()
+    self.onde = "volta"
     local personagem, controle = Leitura.personagem(achar)
     if not personagem then
         return
@@ -533,6 +556,8 @@ function Descoberta:passo(achar)
     if not ok then
         self.rotina = nil
         self.proxima = agora + self.intervalo_ms
+        self:_erro(self.onde, erro)
+        self.arquivo:flush()
         error(erro, 0)
     end
     if coroutine.status(self.rotina) == "dead" then

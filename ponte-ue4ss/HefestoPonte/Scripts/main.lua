@@ -41,6 +41,8 @@ function Ponte.montar(api)
                                          Config.descoberta_opcoes)
         end
     end
+    local dizer = api.dizer or print
+    local erro_dito
     local volta = 0
     return function()
         volta = volta + 1
@@ -57,7 +59,13 @@ function Ponte.montar(api)
         end
         if descoberta then
             local ok, segue = pcall(descoberta.passo, descoberta, achar)
-            if ok and segue == false then
+            if not ok then
+                local texto = tostring(segue)
+                if texto ~= erro_dito then
+                    erro_dito = texto
+                    dizer("[HefestoPonte] descoberta: " .. texto .. "\n")
+                end
+            elseif segue == false then
                 descoberta = nil
             end
         end

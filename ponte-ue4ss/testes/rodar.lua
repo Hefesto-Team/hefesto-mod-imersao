@@ -503,6 +503,90 @@ prova("a ponte monta pelo appid, lê o mapa e escreve a caixa no TEMP do prefixo
           "registro")
 end)
 
+local function heroi_com_erro_no_meio()
+    local torta = Dubles.classe("ScriptStruct /Script/Jogo.Torta", {
+        Dubles.propriedade("Torto", "FloatProperty", {}),
+    })
+    local classe_quebrada = Dubles.classe("Class /Script/Jogo.Quebrado", {})
+    classe_quebrada.GetFullName = function() error("classe sem nome") end
+    local quebrado = Dubles.objeto(0x6000, classe_quebrada, {},
+                                   {tipos = {["/Script/Engine.ActorComponent"] = true}})
+    local escudo = Dubles.objeto(0x2000, Dubles.classe("Class /Script/Jogo.Escudo", {
+        Dubles.propriedade("HitConta", "IntProperty", 0x40),
+    }), {HitConta = 0}, {tipos = {["/Script/Engine.ActorComponent"] = true}})
+    local pawn = Dubles.objeto(0x1000, Dubles.classe("Class /Script/Jogo.Heroi", {
+        Dubles.propriedade("HitAntes", "FloatProperty", 0x700),
+        Dubles.propriedade("Quebra", "StructProperty", 0x708, nil, {estrutura = torta}),
+        Dubles.propriedade("HitDepois", "FloatProperty", 0x710),
+        Dubles.propriedade("Quebrado", "ObjectProperty", 0x718),
+        Dubles.propriedade("ShieldComponent", "ObjectProperty", 0x720),
+    }), {HitAntes = 1, Quebra = Dubles.estrutura({Torto = 2}), HitDepois = 3, Quebrado = quebrado,
+         ShieldComponent = escudo})
+    return pawn, escudo
+end
+
+prova("o erro no meio da volta vira uma linha erro e a volta segue até os componentes", function()
+    local pawn, escudo = heroi_com_erro_no_meio()
+    local achar = achador(pawn)
+    local arquivo = Dubles.arquivo()
+    local relogio = Dubles.relogio_que_anda(0, 0.25)
+    local descoberta = Descoberta.nova(arquivo, {"hit"}, relogio, false, {teto_ms = 1})
+    local voltas, cedeu = 0, false
+    repeat
+        local ok, erro = pcall(descoberta.passo, descoberta, achar)
+        assert(ok, "o passo levantou: " .. tostring(erro))
+        voltas = voltas + 1
+        cedeu = cedeu or descoberta.rotina ~= nil
+    until (descoberta.rotina == nil and voltas > 1) or voltas > 10000
+    assert(cedeu, "a volta nunca cedeu a fatia")
+    escudo.HitConta = 1
+    for _ = 1, 4000 do descoberta:passo(achar) end
+    local texto = arquivo.conteudo
+    local esperadas = {
+        '"onde":"pawn.Quebra","t":',
+        '"onde":"pawn.Quebrado","t":',
+        '"campo":"HitDepois","desloc":"0x710","dono":"pawn"',
+        '{"campo":"ShieldComponent","classe":"Class /Script/Jogo.Escudo","desloc":"0x720",',
+        '"campo":"HitConta","comp_desloc":"0x720","desloc":"0x40","dono":"comp:ShieldComponent"',
+        '{"campo":"HitConta","dono":"comp:ShieldComponent",',
+    }
+    for _, esperada in ipairs(esperadas) do
+        assert(texto:find(esperada, 1, true), "faltou: " .. esperada .. "\n" .. texto)
+    end
+    igual(select(2, texto:gsub('"tipo":"erro"', "")), 2, "linhas de erro")
+    igual(select(2, texto:gsub('"tipo":"personagem"', "")), 1, "a volta recomeçou à toa")
+    igual(descoberta.personagem, 0x1000, "o personagem marcado ao fim da volta")
+end)
+
+prova("o erro que derruba o passo sai no log do UE4SS uma vez e na descoberta", function()
+    local pawn = heroi_simples({{"HitConta", "IntProperty", 0}})
+    pawn.GetAddress = function() error("endereço ilegível", 0) end
+    local achar = achador(pawn)
+    package.loaded["jogos.4345"] = {campos = {}, ganchos = {}}
+    package.loaded["config"] = {periodo_ms = 33, reenganchar_a_cada = 60, descoberta = true,
+                                procurar_de_novo_ms = 1000, renovar_ms = 5000, todos = false,
+                                padroes = {}, descoberta_opcoes = {intervalo_ms = 0}}
+    package.loaded["main"] = nil
+    local Ponte = require("main")
+    local abrir, abertos = Dubles.abridor()
+    local ditos = {}
+    local relogio = Dubles.relogio(0)
+    local passo = Ponte.montar({getenv = function(nome)
+                                    return ({SteamAppId = "4345", TEMP = "T"})[nome]
+                                end,
+                                relogio = relogio, abrir = abrir, achar = achar,
+                                registrar = function() end, separador = "/",
+                                dizer = function(texto) ditos[#ditos + 1] = texto end})
+    for t = 1, 5 do
+        relogio.agora = t * 300
+        passo()
+    end
+    igual(#ditos, 1, "linhas no log do UE4SS")
+    assert(ditos[1]:find("[HefestoPonte] descoberta: endereço ilegível", 1, true), ditos[1])
+    local jsonl = abertos["T/hefesto-ponte-descoberta-4345.jsonl"].conteudo
+    assert(jsonl:find('"erro":"endereço ilegível","onde":"volta"', 1, true), jsonl)
+end)
+
 if #falhas > 0 then
     io.stderr:write(table.concat(falhas, "\n"), "\n")
     io.stderr:write(string.format("%d de %d provas falharam\n", #falhas, provas))
