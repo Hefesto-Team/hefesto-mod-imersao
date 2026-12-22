@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from apoio import QUATRO_CONTROLES, RAIZ
+from apoio import QUATRO_CONTROLES, RAIZ, manifesto_pelo_hefesto
 
 import opcoes as ajustes
 import servidor
@@ -72,30 +72,43 @@ def _abrir(extensao: servidor.Extensao, jogo: str | None) -> None:
     asyncio.run(corpo())
 
 
-def test_a_receita_importada_vale_no_jogo_dela_e_so_nele(tmp_path: Path) -> None:
+def test_no_automatico_a_importada_do_jogo_fica_de_fora_e_a_estudada_vale(tmp_path: Path) -> None:
     extensao, biblioteca, _ = _extensao(tmp_path, importada=_receita(JOGO))
     _abrir(extensao, JOGO)
-    assert extensao.escolhida.origem == "sua"
-    assert extensao.escolhida.arquivo == biblioteca.importada
-    assert extensao.escolhida.nome == "minha-receita"
-    assert {x["rotulo"]: x["valor"] for x in extensao.linhas()}["Ajuste"] == "Sua receita"
+    assert extensao.escolhida.origem == "estudada"
+    assert extensao.escolhida.arquivo != biblioteca.importada
+    assert {x["rotulo"]: x["valor"] for x in extensao.linhas()}["Ajuste"] == "Receita estudada"
     _abrir(extensao, OUTRO)
     assert extensao.escolhida.origem == "universal"
 
 
-def test_a_importada_que_nao_diz_o_jogo_vale_em_todo_jogo_sem_receita_propria(
-        tmp_path: Path) -> None:
-    extensao, _, _ = _extensao(tmp_path, importada=_receita(None))
+def test_no_automatico_a_importada_sem_chave_fica_de_fora_em_todo_jogo(tmp_path: Path) -> None:
+    extensao, biblioteca, _ = _extensao(tmp_path, importada=_receita(None))
     _abrir(extensao, OUTRO)
-    assert extensao.escolhida.origem == "sua" and extensao.escolhida.nome == "minha-receita"
+    assert extensao.escolhida.origem == "universal"
     _abrir(extensao, JOGO)
     assert extensao.escolhida.origem == "estudada"
+    assert biblioteca.do_jogo(OUTRO) is None
 
 
-def test_a_importada_vence_a_estudada_do_mesmo_jogo(tmp_path: Path) -> None:
-    extensao, _, _ = _extensao(tmp_path, importada=_receita(JOGO))
-    _abrir(extensao, JOGO)
-    assert extensao.escolhida.origem == "sua"
+def test_a_janela_diz_fora_de_uso_so_quando_a_importada_nao_vale(tmp_path: Path) -> None:
+    hefesto = pytest.importorskip("hefesto_dualsense4unix.mods.manifesto")
+    janela = pytest.importorskip("hefesto_dualsense4unix.mods.opcoes")
+    manifesto = manifesto_pelo_hefesto(hefesto)
+    por_id = {o.id: o for o in manifesto.opcoes}
+    importar, ajuste = por_id[ajustes.RECEITA_IMPORTADA], por_id["receita"]
+    valores = {o.id: janela.padrao_de(o) for o in manifesto.opcoes}
+    vistas = []
+    for chave in (JOGO, None, "steam_app_99"):
+        _, biblioteca, _ = _extensao(tmp_path / str(chave), importada=_receita(chave))
+        for escolha in ajuste.escolhas:
+            agora = {**valores, "receita": escolha}
+            vale = biblioteca.para(JOGO, servidor.escolha_da_receita(agora))
+            fora = importar.fora_de_uso(agora)
+            vistas.append(fora)
+            assert fora is (vale.arquivo != biblioteca.importada), (
+                f"no Ajuste «{escolha}», a janela diz fora de uso={fora} e vale {vale.rotulo}")
+    assert False in vistas and True in vistas
 
 
 def test_sua_receita_vale_em_todo_jogo_e_o_universal_sempre_a_deixa_de_fora(
@@ -132,16 +145,20 @@ def test_a_torta_se_recusa_com_a_linha_e_nao_entra(tmp_path: Path) -> None:
     assert extensao._sem_busca() is False
 
 
-def test_importar_sem_mexer_no_ajuste_troca_a_receita_no_tique_seguinte(tmp_path: Path) -> None:
+def test_importar_sem_mexer_no_ajuste_nao_troca_e_sua_receita_troca_no_tique_seguinte(
+        tmp_path: Path) -> None:
     extensao, _, dados = _extensao(tmp_path)
     _abrir(extensao, OUTRO)
     assert extensao.escolhida.origem == "universal"
     _importar(tmp_path / "pessoa", _receita(None))
     _opcoes(dados, receita=ajustes.AUTOMATICO, receita_importada=NOME)
     asyncio.run(extensao.reler_as_opcoes())
+    assert extensao.escolhida.origem == "universal"
+    _opcoes(dados, receita=ajustes.SUA_RECEITA, receita_importada=NOME)
+    asyncio.run(extensao.reler_as_opcoes())
     assert extensao.escolhida.origem == "sua" and extensao.escolhida.nome == "minha-receita"
     ajustes.arquivo_da_importada(tmp_path / "pessoa").unlink()  # type: ignore[union-attr]
-    _opcoes(dados, receita=ajustes.AUTOMATICO, receita_importada="")
+    _opcoes(dados, receita=ajustes.SUA_RECEITA, receita_importada="")
     asyncio.run(extensao.reler_as_opcoes())
     assert extensao.escolhida.origem == "universal"
 
@@ -186,11 +203,11 @@ def test_o_manifesto_declara_a_receita_importada_e_a_escolha_sua_receita() -> No
 
 def test_importar_de_novo_com_o_mesmo_nome_troca_a_receita_no_tique_seguinte(
         tmp_path: Path) -> None:
-    extensao, _, dados = _extensao(tmp_path, importada=TORTA)
+    extensao, _, dados = _extensao(tmp_path, ajustes.SUA_RECEITA, importada=TORTA)
     _abrir(extensao, OUTRO)
     assert extensao.escolhida.origem == "universal"
     _importar(tmp_path / "pessoa", _receita(None))
-    _opcoes(dados, receita=ajustes.AUTOMATICO, receita_importada=NOME)
+    _opcoes(dados, receita=ajustes.SUA_RECEITA, receita_importada=NOME)
     asyncio.run(extensao.reler_as_opcoes())
     assert extensao.escolhida.origem == "sua" and extensao.escolhida.nome == "minha-receita"
     outra = _receita(None)
@@ -198,6 +215,6 @@ def test_importar_de_novo_com_o_mesmo_nome_troca_a_receita_no_tique_seguinte(
     outra["regras"] = [r for r in outra["regras"]
                        if not isinstance(r, dict) or r.get("efeito") in outra["efeitos"]]
     _importar(tmp_path / "pessoa", outra)
-    _opcoes(dados, receita=ajustes.AUTOMATICO, receita_importada=NOME)
+    _opcoes(dados, receita=ajustes.SUA_RECEITA, receita_importada=NOME)
     asyncio.run(extensao.reler_as_opcoes())
     assert extensao.receita.dados == outra

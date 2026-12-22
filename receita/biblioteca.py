@@ -64,7 +64,7 @@ class Biblioteca:
         self._guardadas: dict[Path, tuple[tuple[int, int], Receita | None]] = {}
 
     def pastas(self) -> dict[str, list[Path]]:
-        sua: list[Path] = [self.importada] if self.importada and self.importada.is_file() else []
+        sua: list[Path] = []
         comunidade: list[Path] = []
         if self.dados is not None:
             antes = self.dados / ARQUIVO_DE_ANTES
@@ -121,7 +121,8 @@ class Biblioteca:
     def _achar(self, chave: str | None) -> tuple[Escolhida | None, Escolhida | None]:
         pastas = self.pastas()
         vivos = {arquivo for arquivos in pastas.values() for arquivo in arquivos}
-        self._guardadas = {k: v for k, v in self._guardadas.items() if k in vivos}
+        self._guardadas = {k: v for k, v in self._guardadas.items()
+                           if k in vivos or k == self.importada}
         geral: Escolhida | None = None
         for origem in ORIGENS:
             for arquivo, receita in self._lidas(origem, pastas[origem]):

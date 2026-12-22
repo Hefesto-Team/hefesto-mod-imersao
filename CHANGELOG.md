@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.6.3 (22/12/2026)
+
+- A receita importada vale só com o Ajuste em «Sua receita», como a janela mostra: no «Automático» e no «Sempre o universal», ela fica de fora, e a receita estudada do jogo volta a valer.
+
 ## 0.6.2 (21/12/2026)
 
 - O Kena: Bridge of Spirits ganha receita: mirar com o L2 põe o arco no R2, a corda estica no fim do puxão e o disparo estala ao soltar.

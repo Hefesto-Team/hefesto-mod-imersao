@@ -1,7 +1,7 @@
 {
   "id": "imersao",
   "nome": "Modo imersão",
-  "versao": "0.6.2",
+  "versao": "0.6.3",
   "api": ">=2,<3",
   "hefesto": "0.9.5.7",
   "licenca": "GPL-3.0-or-later",
