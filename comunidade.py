@@ -20,7 +20,7 @@ from receita.formato import CHAVE_DE_JOGO, TAMANHO_MAXIMO, ReceitaRecusada, ler_
 
 ENDERECO = "https://raw.githubusercontent.com/Hefesto-Team/hefesto-receitas-imersao/main/"
 ABERTA = False
-CHAVE_PUBLICA = "RWRsvpXda7nQaYoylSuh7T/EnLZkT+oVI+Snnok9KNqlRsrhojRS+rOF"
+CHAVE_PUBLICA = "RWTyFRrFpe6l076rdFeE3UmTEhpyMbVgJ8TL7rbiRDT9xpAeZ3a9+r7F"
 ARQUIVO_DO_INDICE = "indice.json"
 ARQUIVO_DA_ASSINATURA = "indice.json.minisig"
 PASTA_DO_INDICE = "indice-da-comunidade"
